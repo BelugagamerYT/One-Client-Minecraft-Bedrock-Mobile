@@ -131,4 +131,26 @@ object BedrockHelper {
             Uri.parse("package:${context.packageName}")
         )
     }
+
+    fun isRightShiftServiceEnabled(context: Context): Boolean {
+        return try {
+            val enabledServices = Settings.Secure.getString(
+                context.contentResolver,
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            ) ?: return false
+            val target = "${context.packageName}/${com.example.overlay.OneConfigKeyAccessibilityService::class.java.name}"
+            val shortTarget = "${context.packageName}/.overlay.OneConfigKeyAccessibilityService"
+            enabledServices.split(':').any {
+                it.equals(target, ignoreCase = true) || it.equals(shortTarget, ignoreCase = true)
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun createAccessibilitySettingsIntent(): Intent {
+        return Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
 }

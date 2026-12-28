@@ -24,7 +24,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.StopCircle
@@ -90,6 +92,9 @@ fun OverlayScreen(
     onRequestPermission: () -> Unit,
     onToggleInAppPreview: (Boolean) -> Unit,
     onOpenInAppMenu: () -> Unit,
+    onOpenHudEditor: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
+    onShowFloatingPillChange: (Boolean) -> Unit,
     onPillLabelChange: (PillLabelStyle) -> Unit,
     onPillOpacityChange: (Float) -> Unit,
     onPillScaleChange: (Float) -> Unit,
@@ -273,13 +278,13 @@ fun OverlayScreen(
                     }
 
                     // Primary Service CTA Row
-                    Column(
+                    Row(
                         modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth()
+                                .weight(1f)
                                 .heightIn(min = 52.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(
@@ -313,6 +318,32 @@ fun OverlayScreen(
                                     },
                                     style = MaterialTheme.typography.labelLarge,
                                     color = if (state.isOverlayServiceRunning) CoralError else IceWhite,
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 52.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(NavySurfaceElevated)
+                                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                                .clickable(onClick = onOpenHudEditor)
+                                .padding(horizontal = 16.dp)
+                                .testTag("open_hud_editor_button"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.OpenWith,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "EDIT HUD",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = IceWhite,
                                 )
                             }
                         }
@@ -372,6 +403,62 @@ fun OverlayScreen(
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        // Hardware Right Shift Keybind Service Card
+        item {
+            OneClientCard(modifier = Modifier.fillMaxWidth(), accentBorder = state.isRightShiftServiceEnabled) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (state.isRightShiftServiceEnabled) EmeraldContainer else AmberContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (state.isRightShiftServiceEnabled) Icons.Rounded.CheckCircle
+                            else Icons.Rounded.Keyboard,
+                            contentDescription = null,
+                            tint = if (state.isRightShiftServiceEnabled) EmeraldActive else AmberWarn,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Right Shift Keybind (In-Game)",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = IceWhite,
+                        )
+                        Text(
+                            text = if (state.isRightShiftServiceEnabled) {
+                                "Active • Press Right Shift anywhere over Bedrock to toggle OneConfig (no screen reading)."
+                            } else {
+                                "Optional Accessibility key filter to detect physical Right Shift in game. Does not read screen content."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (state.isRightShiftServiceEnabled) EmeraldContainer else MaterialTheme.colorScheme.primaryContainer)
+                            .clickable(onClick = onOpenAccessibilitySettings)
+                            .padding(horizontal = 12.dp)
+                            .testTag("enable_rshift_service_button"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (state.isRightShiftServiceEnabled) "ENABLED" else "ENABLE",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (state.isRightShiftServiceEnabled) EmeraldActive else MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
                 }
             }
@@ -696,8 +783,14 @@ fun OverlayScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 OverlayToggleRow(
+                    title = "Show Floating Trigger Pill",
+                    subtitle = "Off by default so OneConfig opens strictly via Right Shift (or notification)",
+                    checked = state.prefs.showFloatingPill,
+                    onCheckedChange = onShowFloatingPillChange,
+                )
+                OverlayToggleRow(
                     title = "In-App Draggable Preview",
-                    subtitle = "Show floating R-SHIFT pill inside this launcher",
+                    subtitle = "Preview the optional pill inside this launcher",
                     checked = state.isInAppPreviewEnabled,
                     onCheckedChange = onToggleInAppPreview,
                     icon = Icons.Rounded.Visibility,

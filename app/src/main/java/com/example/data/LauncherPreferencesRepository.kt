@@ -52,6 +52,10 @@ class LauncherPreferencesRepository(private val context: Context) {
         val WATERMARK_OVERLAY = booleanPreferencesKey("watermark_overlay")
         val BOTTOM_RIGHT_BRAND_TEXT = booleanPreferencesKey("bottom_right_brand_text")
         val FPS_TARGET_MODE = stringPreferencesKey("fps_target_mode")
+        val SHOW_FLOATING_PILL = booleanPreferencesKey("show_floating_pill")
+        val HUD_POSITIONS = stringPreferencesKey("hud_module_positions")
+        val HUD_EDITOR_SNAP = booleanPreferencesKey("hud_editor_snap")
+        val HUD_SCALE = floatPreferencesKey("hud_scale")
     }
 
     val preferencesFlow: Flow<OverlayPreferences> = context.oneClientDataStore.data
@@ -90,9 +94,13 @@ class LauncherPreferencesRepository(private val context: Context) {
                 themeStyle = enumOrDefault(prefs[Keys.THEME_STYLE], PolyThemeStyle.POLYGLASS),
                 reducedMotion = prefs[Keys.REDUCED_MOTION] ?: false,
                 hasCompletedTour = prefs[Keys.HAS_COMPLETED_TOUR] ?: false,
-                showWatermarkInOverlay = prefs[Keys.WATERMARK_OVERLAY] ?: true,
+                showWatermarkInOverlay = prefs[Keys.WATERMARK_OVERLAY] ?: false,
                 showBottomRightBrandText = prefs[Keys.BOTTOM_RIGHT_BRAND_TEXT] ?: true,
                 fpsTargetMode = enumOrDefault(prefs[Keys.FPS_TARGET_MODE], FpsTargetMode.DISPLAY_MAX),
+                showFloatingPill = prefs[Keys.SHOW_FLOATING_PILL] ?: false,
+                hudModulePositions = HudLayoutDefaults.decode(prefs[Keys.HUD_POSITIONS]),
+                hudEditorSnap = prefs[Keys.HUD_EDITOR_SNAP] ?: true,
+                hudScale = (prefs[Keys.HUD_SCALE] ?: 1.0f).coerceIn(0.75f, 1.45f),
             )
         }
 
@@ -217,6 +225,37 @@ class LauncherPreferencesRepository(private val context: Context) {
 
     suspend fun setFpsTargetMode(mode: FpsTargetMode) {
         context.oneClientDataStore.edit { it[Keys.FPS_TARGET_MODE] = mode.name }
+    }
+
+    suspend fun setShowFloatingPill(show: Boolean) {
+        context.oneClientDataStore.edit { it[Keys.SHOW_FLOATING_PILL] = show }
+    }
+
+    suspend fun setHudModulePosition(moduleKey: String, x: Float, y: Float) {
+        context.oneClientDataStore.edit { prefs ->
+            val map = HudLayoutDefaults.decode(prefs[Keys.HUD_POSITIONS]).toMutableMap()
+            map[moduleKey] = HudNormalizedPos(x.coerceIn(0f, 0.96f), y.coerceIn(0f, 0.95f))
+            prefs[Keys.HUD_POSITIONS] = HudLayoutDefaults.encode(map)
+        }
+    }
+
+    suspend fun resetHudModulePosition(moduleKey: String) {
+        val def = HudLayoutDefaults.defaults[moduleKey] ?: return
+        setHudModulePosition(moduleKey, def.x, def.y)
+    }
+
+    suspend fun resetAllHudPositions() {
+        context.oneClientDataStore.edit { prefs ->
+            prefs[Keys.HUD_POSITIONS] = HudLayoutDefaults.encode(HudLayoutDefaults.defaults)
+        }
+    }
+
+    suspend fun setHudEditorSnap(enabled: Boolean) {
+        context.oneClientDataStore.edit { it[Keys.HUD_EDITOR_SNAP] = enabled }
+    }
+
+    suspend fun setHudScale(scale: Float) {
+        context.oneClientDataStore.edit { it[Keys.HUD_SCALE] = scale.coerceIn(0.75f, 1.45f) }
     }
 
     private inline fun <reified T : Enum<T>> enumOrDefault(raw: String?, default: T): T {

@@ -18,8 +18,10 @@
     <string name="overlay_channel_name">R-SHIFT Mod Overlay</string>
     <string name="overlay_channel_desc">Keeps the draggable R-SHIFT mod menu and HUD overlays active over Minecraft Bedrock.</string>
     <string name="overlay_notif_title">OneClient Overlay Active</string>
-    <string name="overlay_notif_text">Tap R-SHIFT pill to open the mod menu over Minecraft.</string>
+    <string name="overlay_notif_text">Press Right Shift (or tap OneConfig) to open the menu over Minecraft.</string>
     <string name="overlay_notif_stop">Stop</string>
+    <string name="overlay_notif_hud_editor">Edit HUD</string>
+    <string name="accessibility_rshift_desc">Listens only for the physical Right Shift key to open or close OneConfig over Minecraft Bedrock. Does not read screen content.</string>
     <string name="cd_hero_banner">Dark blue voxel floating island landscape</string>
     <string name="cd_overlay_backdrop">Wireframe dark blue voxel terrain backdrop</string>
     <string name="cd_rshift_pill">Draggable R-SHIFT mod menu trigger</string>

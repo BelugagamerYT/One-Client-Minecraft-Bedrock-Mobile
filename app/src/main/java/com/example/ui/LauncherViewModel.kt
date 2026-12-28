@@ -43,8 +43,10 @@ data class LauncherUiState(
     val canDrawOverlays: Boolean = false,
     val hasNotificationPermission: Boolean = true,
     val isOverlayServiceRunning: Boolean = false,
-    val isInAppPreviewEnabled: Boolean = true,
+    val isInAppPreviewEnabled: Boolean = false,
     val isInAppMenuOpen: Boolean = false,
+    val isHudEditorOpen: Boolean = false,
+    val isRightShiftServiceEnabled: Boolean = false,
     val telemetry: TelemetrySnapshot = TelemetrySnapshot(),
     val activeLaunchAnimation: LaunchTarget? = null,
     val showWelcomeTour: Boolean = false,
@@ -66,8 +68,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val bedrockStatus = MutableStateFlow(BedrockHelper.inspectBedrock(application))
     private val canDrawOverlays = MutableStateFlow(BedrockHelper.canDrawOverlays(application))
     private val hasNotifPerm = MutableStateFlow(BedrockHelper.hasNotificationPermission(application))
-    private val inAppPreviewEnabled = MutableStateFlow(true)
+    private val inAppPreviewEnabled = MutableStateFlow(false)
     private val inAppMenuOpen = MutableStateFlow(false)
+    private val hudEditorOpen = MutableStateFlow(false)
+    private val rightShiftServiceEnabled = MutableStateFlow(BedrockHelper.isRightShiftServiceEnabled(application))
     private val telemetry = MutableStateFlow(TelemetrySnapshot())
     private val activeLaunchAnimation = MutableStateFlow<LaunchTarget?>(null)
     private val showWelcomeTour = MutableStateFlow(false)
@@ -110,6 +114,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             OverlayStateBus.isRunning,
             inAppPreviewEnabled,
             inAppMenuOpen,
+            hudEditorOpen,
+            rightShiftServiceEnabled,
             telemetry,
             activeLaunchAnimation,
             showWelcomeTour,
@@ -126,9 +132,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             isOverlayServiceRunning = second[1] as Boolean,
             isInAppPreviewEnabled = second[2] as Boolean,
             isInAppMenuOpen = second[3] as Boolean,
-            telemetry = second[4] as TelemetrySnapshot,
-            activeLaunchAnimation = second[5] as LaunchTarget?,
-            showWelcomeTour = second[6] as Boolean,
+            isHudEditorOpen = second[4] as Boolean,
+            isRightShiftServiceEnabled = second[5] as Boolean,
+            telemetry = second[6] as TelemetrySnapshot,
+            activeLaunchAnimation = second[7] as LaunchTarget?,
+            showWelcomeTour = second[8] as Boolean,
             supportedRefreshRatesHz = supportedRates,
             maxRefreshRateHz = maxRateHz,
         )
@@ -139,6 +147,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             bedrockStatus = bedrockStatus.value,
             canDrawOverlays = canDrawOverlays.value,
             hasNotificationPermission = hasNotifPerm.value,
+            isRightShiftServiceEnabled = rightShiftServiceEnabled.value,
             supportedRefreshRatesHz = supportedRates,
             maxRefreshRateHz = maxRateHz,
         ),
@@ -157,6 +166,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         bedrockStatus.value = BedrockHelper.inspectBedrock(ctx)
         canDrawOverlays.value = BedrockHelper.canDrawOverlays(ctx)
         hasNotifPerm.value = BedrockHelper.hasNotificationPermission(ctx)
+        rightShiftServiceEnabled.value = BedrockHelper.isRightShiftServiceEnabled(ctx)
     }
 
     fun selectTab(tab: LauncherTab) {
@@ -178,6 +188,45 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun setInAppMenuOpen(open: Boolean) {
         inAppMenuOpen.value = open
+        if (open) hudEditorOpen.value = false
+    }
+
+    fun setHudEditorOpen(open: Boolean) {
+        hudEditorOpen.value = open
+        if (open) inAppMenuOpen.value = false
+    }
+
+    fun setShowFloatingPill(show: Boolean) {
+        viewModelScope.launch { repository.setShowFloatingPill(show) }
+    }
+
+    fun setHudModulePosition(moduleKey: String, x: Float, y: Float) {
+        viewModelScope.launch { repository.setHudModulePosition(moduleKey, x, y) }
+    }
+
+    fun resetHudModulePosition(moduleKey: String) {
+        viewModelScope.launch { repository.resetHudModulePosition(moduleKey) }
+    }
+
+    fun resetAllHudPositions() {
+        viewModelScope.launch {
+            repository.resetAllHudPositions()
+            _events.emit(LauncherEvent.ShowMessage("All HUD module positions reset"))
+        }
+    }
+
+    fun setHudEditorSnap(enabled: Boolean) {
+        viewModelScope.launch { repository.setHudEditorSnap(enabled) }
+    }
+
+    fun setHudScale(scale: Float) {
+        viewModelScope.launch { repository.setHudScale(scale) }
+    }
+
+    fun openAccessibilitySettings() {
+        runCatching {
+            getApplication<Application>().startActivity(BedrockHelper.createAccessibilitySettingsIntent())
+        }
     }
 
     fun toggleMod(modId: String, enabled: Boolean) {

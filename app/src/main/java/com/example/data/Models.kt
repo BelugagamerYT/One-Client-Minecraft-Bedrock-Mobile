@@ -180,6 +180,90 @@ object ModCatalog {
     )
 }
 
+data class HudNormalizedPos(
+    val x: Float,
+    val y: Float,
+)
+
+object HudModuleKeys {
+    const val NAMETAG = "nametag"
+    const val BRAND_TEXT = "brand_text"
+    const val FPS = ModCatalog.MOD_FPS
+    const val PING = ModCatalog.MOD_PING
+    const val CPS = ModCatalog.MOD_CPS
+    const val SESSION_TIMER = ModCatalog.MOD_SESSION_TIMER
+    const val BATTERY = ModCatalog.MOD_BATTERY
+    const val MEMORY = ModCatalog.MOD_MEMORY
+    const val CLOCK = ModCatalog.MOD_CLOCK
+    const val COMPASS = ModCatalog.MOD_COMPASS
+    const val KEYBIND_BADGE = ModCatalog.MOD_KEYBIND_BADGE
+    const val KEYSTROKES = ModCatalog.MOD_KEYSTROKES
+    const val ARMOR = ModCatalog.MOD_ARMOR
+    const val REACH = ModCatalog.MOD_REACH
+    const val COMBO = ModCatalog.MOD_COMBO
+}
+
+object HudLayoutDefaults {
+    val defaults: Map<String, HudNormalizedPos> = linkedMapOf(
+        HudModuleKeys.NAMETAG to HudNormalizedPos(0.02f, 0.04f),
+        HudModuleKeys.KEYBIND_BADGE to HudNormalizedPos(0.02f, 0.14f),
+        HudModuleKeys.FPS to HudNormalizedPos(0.02f, 0.24f),
+        HudModuleKeys.PING to HudNormalizedPos(0.14f, 0.24f),
+        HudModuleKeys.CPS to HudNormalizedPos(0.26f, 0.24f),
+        HudModuleKeys.SESSION_TIMER to HudNormalizedPos(0.02f, 0.34f),
+        HudModuleKeys.BATTERY to HudNormalizedPos(0.02f, 0.44f),
+        HudModuleKeys.MEMORY to HudNormalizedPos(0.02f, 0.54f),
+        HudModuleKeys.CLOCK to HudNormalizedPos(0.86f, 0.04f),
+        HudModuleKeys.COMPASS to HudNormalizedPos(0.45f, 0.04f),
+        HudModuleKeys.KEYSTROKES to HudNormalizedPos(0.02f, 0.66f),
+        HudModuleKeys.ARMOR to HudNormalizedPos(0.82f, 0.44f),
+        HudModuleKeys.REACH to HudNormalizedPos(0.82f, 0.24f),
+        HudModuleKeys.COMBO to HudNormalizedPos(0.82f, 0.34f),
+        HudModuleKeys.BRAND_TEXT to HudNormalizedPos(0.76f, 0.86f),
+    )
+
+    fun displayName(key: String): String = when (key) {
+        HudModuleKeys.NAMETAG -> "Nametag"
+        HudModuleKeys.BRAND_TEXT -> "ONECLIENT Mark"
+        HudModuleKeys.FPS -> "FPS Monitor"
+        HudModuleKeys.PING -> "Ping Display"
+        HudModuleKeys.CPS -> "CPS Counter"
+        HudModuleKeys.SESSION_TIMER -> "Session Timer"
+        HudModuleKeys.BATTERY -> "Battery & Temp"
+        HudModuleKeys.MEMORY -> "RAM Telemetry"
+        HudModuleKeys.CLOCK -> "System Clock"
+        HudModuleKeys.COMPASS -> "Compass"
+        HudModuleKeys.KEYBIND_BADGE -> "Keybind Bar"
+        HudModuleKeys.KEYSTROKES -> "Keystrokes"
+        HudModuleKeys.ARMOR -> "Armor Status"
+        HudModuleKeys.REACH -> "Reach Display"
+        HudModuleKeys.COMBO -> "Combo Counter"
+        else -> key
+    }
+
+    fun encode(positions: Map<String, HudNormalizedPos>): String =
+        positions.entries.joinToString(";") { (k, v) -> "$k:${"%.4f".format(java.util.Locale.US, v.x)},${"%.4f".format(java.util.Locale.US, v.y)}" }
+
+    fun decode(raw: String?): Map<String, HudNormalizedPos> {
+        val result = defaults.toMutableMap()
+        if (raw.isNullOrBlank()) return result
+        raw.split(";").forEach { entry ->
+            val parts = entry.split(":")
+            if (parts.size == 2) {
+                val coords = parts[1].split(",")
+                if (coords.size == 2) {
+                    val x = coords[0].toFloatOrNull()
+                    val y = coords[1].toFloatOrNull()
+                    if (x != null && y != null) {
+                        result[parts[0]] = HudNormalizedPos(x.coerceIn(0f, 0.96f), y.coerceIn(0f, 0.95f))
+                    }
+                }
+            }
+        }
+        return result
+    }
+}
+
 data class OverlayPreferences(
     val enabledMods: Set<String> = ModProfile.PVP.defaultModIds,
     val activeProfile: ModProfile = ModProfile.PVP,
@@ -207,9 +291,13 @@ data class OverlayPreferences(
     val themeStyle: PolyThemeStyle = PolyThemeStyle.POLYGLASS,
     val reducedMotion: Boolean = false,
     val hasCompletedTour: Boolean = false,
-    val showWatermarkInOverlay: Boolean = true,
+    val showWatermarkInOverlay: Boolean = false,
     val showBottomRightBrandText: Boolean = true,
     val fpsTargetMode: FpsTargetMode = FpsTargetMode.DISPLAY_MAX,
+    val showFloatingPill: Boolean = false,
+    val hudModulePositions: Map<String, HudNormalizedPos> = HudLayoutDefaults.defaults,
+    val hudEditorSnap: Boolean = true,
+    val hudScale: Float = 1.0f,
 )
 
 data class BedrockStatus(

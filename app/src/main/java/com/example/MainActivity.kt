@@ -3,6 +3,7 @@ package com.example
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -80,10 +81,12 @@ import com.example.data.DisplayModeHelper
 import com.example.data.LaunchTarget
 import com.example.data.LauncherTab
 import com.example.data.ModCatalog
+import com.example.overlay.OverlayStateBus
 import com.example.ui.LauncherEvent
 import com.example.ui.LauncherUiState
 import com.example.ui.LauncherViewModel
-import com.example.ui.components.InAppFloatingRShiftOverlay
+import com.example.ui.components.InAppHudEditorOverlay
+import com.example.ui.components.InAppOneConfigModal
 import com.example.ui.components.LaunchAnimationOverlay
 import com.example.ui.components.MinecraftNametag
 import com.example.ui.components.OneClientLogoMark
@@ -145,6 +148,32 @@ class MainActivity : ComponentActivity() {
         if (hasFocus) applyImmersiveFullscreen()
     }
 
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            if (event.keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT) {
+                val state = viewModel.uiState.value
+                if (state.isHudEditorOpen) {
+                    viewModel.setHudEditorOpen(false)
+                } else {
+                    viewModel.setInAppMenuOpen(!state.isInAppMenuOpen)
+                }
+                return true
+            }
+            if (event.keyCode == KeyEvent.KEYCODE_ESCAPE) {
+                val state = viewModel.uiState.value
+                if (state.isHudEditorOpen) {
+                    viewModel.setHudEditorOpen(false)
+                    return true
+                }
+                if (state.isInAppMenuOpen) {
+                    viewModel.setInAppMenuOpen(false)
+                    return true
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     private fun applyImmersiveFullscreen() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -189,15 +218,22 @@ private fun OneClientLauncherApp(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
+                    OverlayStateBus.setLauncherForeground(true)
                     viewModel.refreshSystemStatus()
                     viewModel.startTelemetry()
                 }
-                Lifecycle.Event.ON_PAUSE -> viewModel.stopTelemetry()
+                Lifecycle.Event.ON_PAUSE -> {
+                    OverlayStateBus.setLauncherForeground(false)
+                    viewModel.stopTelemetry()
+                }
                 else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        onDispose {
+            OverlayStateBus.setLauncherForeground(false)
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -212,15 +248,37 @@ private fun OneClientLauncherApp(
         }
     }
 
+    LaunchedEffect(state.isInAppMenuOpen, state.isHudEditorOpen) {
+        OverlayStateBus.setMenuOrEditorOpen(state.isInAppMenuOpen || state.isHudEditorOpen)
+    }
+
+    LaunchedEffect(Unit) {
+        OverlayStateBus.rightShiftEvents.collect {
+            val current = viewModel.uiState.value
+            if (current.isHudEditorOpen) viewModel.setHudEditorOpen(false)
+            else viewModel.setInAppMenuOpen(!current.isInAppMenuOpen)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        OverlayStateBus.escapeEvents.collect {
+            val current = viewModel.uiState.value
+            if (current.isHudEditorOpen) viewModel.setHudEditorOpen(false)
+            else if (current.isInAppMenuOpen) viewModel.setInAppMenuOpen(false)
+        }
+    }
+
     BackHandler(
         enabled = state.showWelcomeTour ||
             state.activeLaunchAnimation != null ||
+            state.isHudEditorOpen ||
             state.isInAppMenuOpen ||
             state.selectedTab != LauncherTab.HOME
     ) {
         when {
             state.showWelcomeTour -> viewModel.completeWelcomeTour()
             state.activeLaunchAnimation != null -> viewModel.cancelLaunchSequence()
+            state.isHudEditorOpen -> viewModel.setHudEditorOpen(false)
             state.isInAppMenuOpen -> viewModel.setInAppMenuOpen(false)
             else -> viewModel.selectTab(LauncherTab.HOME)
         }
@@ -300,7 +358,6 @@ private fun OneClientLauncherApp(
                                 onSelectTab = viewModel::selectTab,
                                 onOpenHud = { viewModel.selectTab(LauncherTab.HUD) },
                                 onOpenRShift = {
-                                    viewModel.setInAppPreviewEnabled(true)
                                     viewModel.setInAppMenuOpen(true)
                                 },
                             )
@@ -325,7 +382,6 @@ private fun OneClientLauncherApp(
                                         onOpenMods = { viewModel.selectTab(LauncherTab.BROWSER) },
                                         onOpenOverlayTab = { viewModel.selectTab(LauncherTab.HUD) },
                                         onOpenRShiftPreview = {
-                                            viewModel.setInAppPreviewEnabled(true)
                                             viewModel.setInAppMenuOpen(true)
                                         },
                                     )
@@ -357,9 +413,13 @@ private fun OneClientLauncherApp(
                                         },
                                         onToggleInAppPreview = viewModel::setInAppPreviewEnabled,
                                         onOpenInAppMenu = {
-                                            viewModel.setInAppPreviewEnabled(true)
                                             viewModel.setInAppMenuOpen(true)
                                         },
+                                        onOpenHudEditor = {
+                                            viewModel.setHudEditorOpen(true)
+                                        },
+                                        onOpenAccessibilitySettings = viewModel::openAccessibilitySettings,
+                                        onShowFloatingPillChange = viewModel::setShowFloatingPill,
                                         onPillLabelChange = viewModel::setPillLabel,
                                         onPillOpacityChange = viewModel::setPillOpacity,
                                         onPillScaleChange = viewModel::setPillScale,
@@ -403,26 +463,44 @@ private fun OneClientLauncherApp(
             }
         }
 
-        // Draggable floating R-SHIFT in-app pill & Two-Pane OneConfig Mod Menu
-        if (state.isInAppPreviewEnabled && state.activeLaunchAnimation == null) {
-            InAppFloatingRShiftOverlay(
+        // OneConfig modal matching official Polyfrost layout (opens strictly via Right Shift or button)
+        InAppOneConfigModal(
+            visible = state.isInAppMenuOpen && state.activeLaunchAnimation == null && !state.isHudEditorOpen,
+            prefs = state.prefs,
+            maxRefreshRateHz = state.maxRefreshRateHz,
+            onClose = { viewModel.setInAppMenuOpen(false) },
+            onOpenHudEditor = { viewModel.setHudEditorOpen(true) },
+            onToggleMod = viewModel::toggleMod,
+            onSelectProfile = viewModel::applyProfile,
+            onOpacityChange = viewModel::setPillOpacity,
+            onHudScaleChange = viewModel::setHudScale,
+            onCrosshairStyleChange = viewModel::setCrosshairStyle,
+            onCrosshairSizeChange = viewModel::setCrosshairSize,
+            onShowNametagChange = viewModel::setShowNametagInOverlay,
+            onShowWatermarkChange = viewModel::setShowWatermarkInOverlay,
+            onShowBottomRightBrandTextChange = viewModel::setShowBottomRightBrandText,
+            onShowFloatingPillChange = viewModel::setShowFloatingPill,
+            onUse24HourClockChange = viewModel::setUse24HourClock,
+            onSnapToEdgeChange = viewModel::setSnapToEdge,
+            onLockPositionChange = viewModel::setLockPosition,
+            onAccentChange = viewModel::setAccent,
+            onThemeStyleChange = viewModel::setThemeStyle,
+            onFpsModeChange = viewModel::setFpsTargetMode,
+            onCopyVsyncSnippet = viewModel::copyVsyncSnippet,
+            onResetAllHudPositions = viewModel::resetAllHudPositions,
+            onLaunchBedrock = { triggerLaunch(LaunchTarget.NORMAL) },
+        )
+
+        // Full-screen interactive HUD Module Editor (drag & snap individual modules)
+        if (state.isHudEditorOpen && state.activeLaunchAnimation == null) {
+            InAppHudEditorOverlay(
                 prefs = state.prefs,
-                maxRefreshRateHz = state.maxRefreshRateHz,
-                isMenuOpen = state.isInAppMenuOpen,
-                onToggleMenu = { viewModel.setInAppMenuOpen(!state.isInAppMenuOpen) },
-                onCloseMenu = { viewModel.setInAppMenuOpen(false) },
-                onToggleMod = viewModel::toggleMod,
-                onSelectProfile = viewModel::applyProfile,
-                onOpacityChange = viewModel::setPillOpacity,
-                onCrosshairStyleChange = viewModel::setCrosshairStyle,
-                onShowNametagChange = viewModel::setShowNametagInOverlay,
-                onShowWatermarkChange = viewModel::setShowWatermarkInOverlay,
-                onShowBottomRightBrandTextChange = viewModel::setShowBottomRightBrandText,
-                onSnapToEdgeChange = viewModel::setSnapToEdge,
-                onLockPositionChange = viewModel::setLockPosition,
-                onFpsModeChange = viewModel::setFpsTargetMode,
-                onCopyVsyncSnippet = viewModel::copyVsyncSnippet,
-                onLaunchBedrock = { triggerLaunch(LaunchTarget.NORMAL) },
+                telemetry = state.telemetry,
+                onMoveModule = viewModel::setHudModulePosition,
+                onToggleSnap = viewModel::setHudEditorSnap,
+                onResetSelected = viewModel::resetHudModulePosition,
+                onResetAll = viewModel::resetAllHudPositions,
+                onDone = { viewModel.setHudEditorOpen(false) },
             )
         }
 

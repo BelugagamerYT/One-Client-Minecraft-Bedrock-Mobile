@@ -20,28 +20,25 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
-import android.widget.LinearLayout
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.data.BedrockHelper
 import com.example.data.DeviceTelemetryMonitor
 import com.example.data.DisplayModeHelper
+import com.example.data.HudLayoutDefaults
 import com.example.data.LauncherPreferencesRepository
 import com.example.data.ModCatalog
 import com.example.data.ModCategory
 import com.example.data.OverlayPreferences
 import com.example.data.TelemetrySnapshot
-import android.widget.Toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlin.math.abs
 
 class OverlayService : Service() {
@@ -55,8 +52,15 @@ class OverlayService : Service() {
     private var currentTelemetry = TelemetrySnapshot()
     private var selectedCategory = ModCategory.ALL
     private var activeConfigTab = OverlayConfigTab.MODS
+    private var searchQuery = ""
+    private var configuringModId: String? = null
+
     private var isMenuOpen = false
+    private var isHudEditorOpen = false
+    private var selectedHudKey: String? = null
+    private var menuAcceptsInputFocus = false
     private var sessionStartMs = 0L
+    private var isInitialized = false
 
     private var pillView: View? = null
     private var pillParams: WindowManager.LayoutParams? = null
@@ -64,14 +68,17 @@ class OverlayService : Service() {
     private var menuView: View? = null
     private var menuParams: WindowManager.LayoutParams? = null
 
-    private var hudContainer: LinearLayout? = null
-    private var hudParams: WindowManager.LayoutParams? = null
+    private var gridGuideView: HudGridGuideView? = null
+    private var gridGuideParams: WindowManager.LayoutParams? = null
+
+    private var editorToolbarView: View? = null
+    private var editorToolbarParams: WindowManager.LayoutParams? = null
+
+    private val hudViews = LinkedHashMap<String, View>()
+    private val hudParamsMap = LinkedHashMap<String, WindowManager.LayoutParams>()
 
     private var watermarkView: View? = null
     private var watermarkParams: WindowManager.LayoutParams? = null
-
-    private var bottomRightBrandView: View? = null
-    private var bottomRightBrandParams: WindowManager.LayoutParams? = null
 
     private var crosshairView: CrosshairOverlayView? = null
     private var crosshairParams: WindowManager.LayoutParams? = null
@@ -93,14 +100,23 @@ class OverlayService : Service() {
         sessionStartMs = System.currentTimeMillis()
         telemetryMonitor = DeviceTelemetryMonitor(applicationContext) { snapshot ->
             currentTelemetry = snapshot
-            refreshHudLayer()
+            if (!isHudEditorOpen) {
+                refreshHudModules()
+            }
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopSelf()
-            return START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_CLOSE_OVERLAY_UI -> {
+                if (isHudEditorOpen) setHudEditorOpen(false)
+                if (isMenuOpen) setMenuOpen(false)
+                return START_STICKY
+            }
         }
 
         if (!Settings.canDrawOverlays(this)) {
@@ -111,24 +127,48 @@ class OverlayService : Service() {
         startForegroundSafely()
         OverlayStateBus.setRunning(true)
 
-        if (pillView == null) {
+        if (!isInitialized) {
+            isInitialized = true
             attachBaseLayers()
             telemetryMonitor.start()
             serviceScope.launch {
                 repository.preferencesFlow.collectLatest { prefs ->
                     currentPrefs = prefs
                     syncPillView()
-                    if (isMenuOpen) {
-                        rebuildMenuView()
-                    }
-                    refreshHudLayer()
+                    if (isMenuOpen) rebuildMenuView()
+                    refreshHudModules()
+                    if (isHudEditorOpen) rebuildEditorToolbar()
                     refreshWatermarkLayer()
-                    refreshBottomRightBrandLayer()
                     refreshCrosshairLayer()
                     applyHighRefreshHint()
+                    applyVisibilityForForeground()
+                }
+            }
+            serviceScope.launch {
+                OverlayStateBus.isLauncherForeground.collectLatest { inLauncher ->
+                    if (inLauncher) {
+                        if (isHudEditorOpen) setHudEditorOpen(false)
+                        if (isMenuOpen) setMenuOpen(false)
+                    }
+                    applyVisibilityForForeground()
                 }
             }
         }
+
+        when (intent?.action) {
+            ACTION_TOGGLE_MENU -> {
+                if (isHudEditorOpen) {
+                    setHudEditorOpen(false)
+                } else {
+                    setMenuOpen(!isMenuOpen)
+                }
+            }
+            ACTION_OPEN_HUD_EDITOR -> {
+                setMenuOpen(false)
+                setHudEditorOpen(true)
+            }
+        }
+
         return START_STICKY
     }
 
@@ -139,15 +179,16 @@ class OverlayService : Service() {
         serviceScope.cancel()
         removeViewSafe(pillView)
         removeViewSafe(menuView)
-        removeViewSafe(hudContainer)
+        removeViewSafe(gridGuideView)
+        removeViewSafe(editorToolbarView)
         removeViewSafe(watermarkView)
-        removeViewSafe(bottomRightBrandView)
         removeViewSafe(crosshairView)
+        clearAllHudModules()
         pillView = null
         menuView = null
-        hudContainer = null
+        gridGuideView = null
+        editorToolbarView = null
         watermarkView = null
-        bottomRightBrandView = null
         crosshairView = null
     }
 
@@ -166,16 +207,24 @@ class OverlayService : Service() {
         }
 
         val openIntent = PendingIntent.getActivity(
-            this,
-            0,
+            this, 0,
             Intent(this, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val toggleMenuIntent = PendingIntent.getService(
+            this, 2,
+            Intent(this, OverlayService::class.java).apply { action = ACTION_TOGGLE_MENU },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val hudEditorIntent = PendingIntent.getService(
+            this, 3,
+            Intent(this, OverlayService::class.java).apply { action = ACTION_OPEN_HUD_EDITOR },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         val stopIntent = PendingIntent.getService(
-            this,
-            1,
+            this, 1,
             Intent(this, OverlayService::class.java).apply { action = ACTION_STOP },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
@@ -187,42 +236,19 @@ class OverlayService : Service() {
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(openIntent)
+            .addAction(0, "OneConfig", toggleMenuIntent)
+            .addAction(0, getString(R.string.overlay_notif_hud_editor), hudEditorIntent)
             .addAction(0, getString(R.string.overlay_notif_stop), stopIntent)
             .build()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-            )
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
     }
 
     private fun attachBaseLayers() {
-        // 1. Click-through HUD strip
-        hudContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        hudParams = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            overlayType,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = OverlayUiBuilder.dp(this@OverlayService, 12f)
-            y = OverlayUiBuilder.dp(this@OverlayService, 40f)
-        }
-        addViewSafe(hudContainer, hudParams)
-
-        // 2. Center click-through Crosshair
         crosshairView = CrosshairOverlayView(this)
         crosshairParams = WindowManager.LayoutParams(
             OverlayUiBuilder.dp(this, 64f),
@@ -237,8 +263,23 @@ class OverlayService : Service() {
         }
         addViewSafe(crosshairView, crosshairParams)
 
-        // 3. Draggable R-SHIFT pill trigger
-        pillParams = WindowManager.LayoutParams(
+        syncPillView()
+        refreshHudModules()
+        refreshWatermarkLayer()
+        refreshCrosshairLayer()
+        applyHighRefreshHint()
+        applyVisibilityForForeground()
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun syncPillView() {
+        val old = pillView
+        if (!currentPrefs.showFloatingPill) {
+            removeViewSafe(old)
+            pillView = null
+            return
+        }
+        val params = pillParams ?: WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             overlayType,
@@ -249,19 +290,8 @@ class OverlayService : Service() {
             gravity = Gravity.TOP or Gravity.START
             x = currentPrefs.pillX
             y = currentPrefs.pillY
-        }
-        syncPillView()
-        refreshHudLayer()
-        refreshWatermarkLayer()
-        refreshBottomRightBrandLayer()
-        refreshCrosshairLayer()
-        applyHighRefreshHint()
-    }
+        }.also { pillParams = it }
 
-    @SuppressLint("ClickableViewAccessibility")
-    private fun syncPillView() {
-        val old = pillView
-        val params = pillParams ?: return
         val newPill = OverlayUiBuilder.buildRShiftPill(
             context = this,
             prefs = currentPrefs,
@@ -290,22 +320,18 @@ class OverlayService : Service() {
                     if (currentPrefs.lockPosition) return@setOnTouchListener true
                     val dx = (event.rawX - touchStartX).toInt()
                     val dy = (event.rawY - touchStartY).toInt()
-                    if (!dragging && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
-                        dragging = true
-                    }
+                    if (!dragging && (abs(dx) > touchSlop || abs(dy) > touchSlop)) dragging = true
                     if (dragging) {
                         val metrics = resources.displayMetrics
-                        val maxX = (metrics.widthPixels - v.width).coerceAtLeast(0)
-                        val maxY = (metrics.heightPixels - v.height).coerceAtLeast(0)
-                        params.x = (initialX + dx).coerceIn(0, maxX)
-                        params.y = (initialY + dy).coerceIn(0, maxY)
+                        params.x = (initialX + dx).coerceIn(0, (metrics.widthPixels - v.width).coerceAtLeast(0))
+                        params.y = (initialY + dy).coerceIn(0, (metrics.heightPixels - v.height).coerceAtLeast(0))
                         updateViewSafe(v, params)
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
                     if (!dragging) {
-                        toggleModMenu()
+                        setMenuOpen(!isMenuOpen)
                     } else if (currentPrefs.snapToEdge) {
                         snapPillToEdge(v, params)
                     } else {
@@ -317,7 +343,6 @@ class OverlayService : Service() {
             }
         }
 
-        // Sync coordinates only if not currently dragging
         params.x = currentPrefs.pillX
         params.y = currentPrefs.pillY
         removeViewSafe(old)
@@ -328,14 +353,9 @@ class OverlayService : Service() {
     private fun snapPillToEdge(view: View, params: WindowManager.LayoutParams) {
         val metrics = resources.displayMetrics
         val margin = OverlayUiBuilder.dp(this, 8f)
-        val midX = metrics.widthPixels / 2
-        val targetX = if (params.x + view.width / 2 < midX) {
-            margin
-        } else {
-            (metrics.widthPixels - view.width - margin).coerceAtLeast(margin)
-        }
-        val startX = params.x
-        ValueAnimator.ofInt(startX, targetX).apply {
+        val targetX = if (params.x + view.width / 2 < metrics.widthPixels / 2) margin
+        else (metrics.widthPixels - view.width - margin).coerceAtLeast(margin)
+        ValueAnimator.ofInt(params.x, targetX).apply {
             duration = 180L
             interpolator = DecelerateInterpolator()
             addUpdateListener { anim ->
@@ -348,15 +368,18 @@ class OverlayService : Service() {
     }
 
     private fun savePillPosition(x: Int, y: Int) {
-        serviceScope.launch {
-            repository.setPillPosition(x, y)
-        }
+        serviceScope.launch { repository.setPillPosition(x, y) }
     }
 
-    private fun toggleModMenu() {
-        isMenuOpen = !isMenuOpen
+    private fun setMenuOpen(open: Boolean) {
+        isMenuOpen = open
+        if (!open) {
+            menuAcceptsInputFocus = false
+            configuringModId = null
+        }
+        OverlayStateBus.setMenuOrEditorOpen(isMenuOpen || isHudEditorOpen)
         syncPillView()
-        if (isMenuOpen) {
+        if (isMenuOpen && !OverlayStateBus.isLauncherForeground.value) {
             rebuildMenuView()
         } else {
             removeViewSafe(menuView)
@@ -364,9 +387,65 @@ class OverlayService : Service() {
         }
     }
 
-    @SuppressLint("ClickableViewAccessibility")
-    private fun rebuildMenuView() {
-        val existingParams = menuParams ?: WindowManager.LayoutParams(
+    private fun setHudEditorOpen(open: Boolean) {
+        isHudEditorOpen = open
+        if (!open) selectedHudKey = null
+        OverlayStateBus.setMenuOrEditorOpen(isMenuOpen || isHudEditorOpen)
+
+        if (open && !OverlayStateBus.isLauncherForeground.value) {
+            attachGridGuide()
+            refreshHudModules()
+            rebuildEditorToolbar()
+        } else {
+            removeViewSafe(gridGuideView)
+            gridGuideView = null
+            removeViewSafe(editorToolbarView)
+            editorToolbarView = null
+            refreshHudModules()
+        }
+        applyVisibilityForForeground()
+    }
+
+    private fun attachGridGuide() {
+        removeViewSafe(gridGuideView)
+        val guide = HudGridGuideView(this).apply {
+            accentColor = currentPrefs.accent.brightHex
+            showGrid = currentPrefs.hudEditorSnap
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            overlayType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT,
+        )
+        gridGuideView = guide
+        gridGuideParams = params
+        addViewSafe(guide, params)
+    }
+
+    private fun rebuildEditorToolbar() {
+        if (!isHudEditorOpen) return
+        val old = editorToolbarView
+        val toolbar = OverlayHudBuilder.buildHudEditorToolbar(
+            context = this,
+            prefs = currentPrefs,
+            selectedKey = selectedHudKey,
+            onToggleSnap = {
+                serviceScope.launch { repository.setHudEditorSnap(!currentPrefs.hudEditorSnap) }
+            },
+            onResetSelected = {
+                val key = selectedHudKey ?: return@buildHudEditorToolbar
+                serviceScope.launch { repository.resetHudModulePosition(key) }
+            },
+            onResetAll = {
+                serviceScope.launch { repository.resetAllHudPositions() }
+            },
+            onDone = { setHudEditorOpen(false) },
+        )
+        val params = editorToolbarParams ?: WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             overlayType,
@@ -374,74 +453,232 @@ class OverlayService : Service() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            y = OverlayUiBuilder.dp(this@OverlayService, 18f)
+        }.also { editorToolbarParams = it }
+
+        removeViewSafe(old)
+        editorToolbarView = toolbar
+        addViewSafe(toolbar, params)
+        gridGuideView?.showGrid = currentPrefs.hudEditorSnap
+        gridGuideView?.accentColor = currentPrefs.accent.brightHex
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun refreshHudModules() {
+        val activeKeys = OverlayHudBuilder.getActiveHudKeys(currentPrefs, currentTelemetry)
+        val metrics = resources.displayMetrics
+        val screenW = metrics.widthPixels.coerceAtLeast(1)
+        val screenH = metrics.heightPixels.coerceAtLeast(1)
+
+        // Remove stale views
+        val staleKeys = hudViews.keys.filter { it !in activeKeys }
+        staleKeys.forEach { key ->
+            removeViewSafe(hudViews.remove(key))
+            hudParamsMap.remove(key)
+        }
+
+        val hideInLauncher = OverlayStateBus.isLauncherForeground.value
+        val flags = if (isHudEditorOpen) {
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        } else {
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        }
+
+        activeKeys.forEach { key ->
+            val pos = currentPrefs.hudModulePositions[key] ?: HudLayoutDefaults.defaults[key] ?: return@forEach
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                overlayType,
+                flags,
+                PixelFormat.TRANSLUCENT,
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = (pos.x * screenW).toInt().coerceIn(0, screenW - 24)
+                y = (pos.y * screenH).toInt().coerceIn(0, screenH - 24)
+            }
+
+            val view = OverlayHudBuilder.buildHudModuleView(
+                context = this,
+                key = key,
+                prefs = currentPrefs,
+                telemetry = currentTelemetry,
+                sessionStartMs = sessionStartMs,
+                editorMode = isHudEditorOpen,
+                selected = isHudEditorOpen && key == selectedHudKey,
+            ).apply {
+                visibility = if (hideInLauncher) View.GONE else View.VISIBLE
+            }
+
+            if (isHudEditorOpen) {
+                val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+                var startX = 0
+                var startY = 0
+                var rawStartX = 0f
+                var rawStartY = 0f
+                var moved = false
+                view.setOnTouchListener { v, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            startX = params.x
+                            startY = params.y
+                            rawStartX = event.rawX
+                            rawStartY = event.rawY
+                            moved = false
+                            if (selectedHudKey != key) {
+                                selectedHudKey = key
+                                rebuildEditorToolbar()
+                            }
+                            true
+                        }
+                        MotionEvent.ACTION_MOVE -> {
+                            val dx = (event.rawX - rawStartX).toInt()
+                            val dy = (event.rawY - rawStartY).toInt()
+                            if (!moved && (abs(dx) > touchSlop || abs(dy) > touchSlop)) moved = true
+                            if (moved) {
+                                val maxX = (screenW - v.width).coerceAtLeast(0)
+                                val maxY = (screenH - v.height).coerceAtLeast(0)
+                                var nx = (startX + dx).coerceIn(0, maxX)
+                                var ny = (startY + dy).coerceIn(0, maxY)
+                                var snappedX = false
+                                var snappedY = false
+                                if (currentPrefs.hudEditorSnap) {
+                                    val snapPx = OverlayUiBuilder.dp(this@OverlayService, 14f)
+                                    val centerXTarget = (screenW - v.width) / 2
+                                    val centerYTarget = (screenH - v.height) / 2
+                                    if (abs(nx - centerXTarget) <= snapPx) {
+                                        nx = centerXTarget
+                                        snappedX = true
+                                    }
+                                    if (abs(ny - centerYTarget) <= snapPx) {
+                                        ny = centerYTarget
+                                        snappedY = true
+                                    }
+                                }
+                                gridGuideView?.snapCenterX = snappedX
+                                gridGuideView?.snapCenterY = snappedY
+                                params.x = nx
+                                params.y = ny
+                                updateViewSafe(v, params)
+                            }
+                            true
+                        }
+                        MotionEvent.ACTION_UP -> {
+                            gridGuideView?.snapCenterX = false
+                            gridGuideView?.snapCenterY = false
+                            if (moved) {
+                                val normX = (params.x.toFloat() / screenW.toFloat()).coerceIn(0f, 0.96f)
+                                val normY = (params.y.toFloat() / screenH.toFloat()).coerceIn(0f, 0.95f)
+                                serviceScope.launch { repository.setHudModulePosition(key, normX, normY) }
+                            } else {
+                                refreshHudModules()
+                            }
+                            true
+                        }
+                        else -> false
+                    }
+                }
+            }
+
+            val oldView = hudViews.put(key, view)
+            hudParamsMap[key] = params
+            removeViewSafe(oldView)
+            addViewSafe(view, params)
+        }
+    }
+
+    private fun clearAllHudModules() {
+        hudViews.values.forEach { removeViewSafe(it) }
+        hudViews.clear()
+        hudParamsMap.clear()
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun rebuildMenuView() {
+        val focusFlag = if (menuAcceptsInputFocus) 0 else WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        val existingParams = menuParams ?: WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            overlayType,
+            focusFlag or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
             gravity = Gravity.TOP or Gravity.START
             val metrics = resources.displayMetrics
-            x = ((metrics.widthPixels - OverlayUiBuilder.dp(this@OverlayService, 468f)) / 2)
-                .coerceAtLeast(16)
-            y = OverlayUiBuilder.dp(this@OverlayService, 44f)
+            x = ((metrics.widthPixels - OverlayUiBuilder.dp(this@OverlayService, 650f)) / 2).coerceAtLeast(16)
+            y = OverlayUiBuilder.dp(this@OverlayService, 24f)
         }.also { menuParams = it }
+        existingParams.flags = focusFlag or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
 
         val refs = OverlayUiBuilder.buildModMenuPanel(
             context = this,
             prefs = currentPrefs,
             activeTab = activeConfigTab,
             selectedCategory = selectedCategory,
+            searchQuery = searchQuery,
+            configuringModId = configuringModId,
             maxRefreshRateHz = DisplayModeHelper.getMaxRefreshRateHz(this),
             onSelectConfigTab = { tab ->
                 activeConfigTab = tab
+                configuringModId = null
                 rebuildMenuView()
             },
             onSelectCategory = { cat ->
                 selectedCategory = cat
                 rebuildMenuView()
             },
-            onToggleMod = { id, enabled ->
-                serviceScope.launch { repository.setModEnabled(id, enabled) }
+            onSearchChanged = { q ->
+                searchQuery = q
+                rebuildMenuView()
             },
-            onSelectProfile = { profile ->
-                serviceScope.launch { repository.applyProfile(profile) }
+            onSearchFocusRequested = {
+                if (!menuAcceptsInputFocus) {
+                    menuAcceptsInputFocus = true
+                    existingParams.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                    menuView?.let { updateViewSafe(it, existingParams) }
+                }
             },
-            onOpacityChanged = { opacity ->
-                serviceScope.launch { repository.setPillOpacity(opacity) }
+            onOpenModConfig = { modId ->
+                configuringModId = modId
+                rebuildMenuView()
             },
-            onCrosshairStyleChanged = { style ->
-                serviceScope.launch { repository.setCrosshairStyle(style) }
-            },
-            onToggleNametagOverlay = { enabled ->
-                serviceScope.launch { repository.setShowNametagInOverlay(enabled) }
-            },
-            onToggleWatermarkOverlay = { enabled ->
-                serviceScope.launch { repository.setShowWatermarkInOverlay(enabled) }
-            },
-            onToggleBottomRightBrandText = { enabled ->
-                serviceScope.launch { repository.setShowBottomRightBrandText(enabled) }
-            },
-            onToggleSnapToEdge = { enabled ->
-                serviceScope.launch { repository.setSnapToEdge(enabled) }
-            },
-            onToggleLockPosition = { enabled ->
-                serviceScope.launch { repository.setLockPosition(enabled) }
-            },
-            onSelectFpsMode = { mode ->
-                serviceScope.launch { repository.setFpsTargetMode(mode) }
-            },
+            onToggleMod = { id, enabled -> serviceScope.launch { repository.setModEnabled(id, enabled) } },
+            onSelectProfile = { profile -> serviceScope.launch { repository.applyProfile(profile) } },
+            onOpacityChanged = { opacity -> serviceScope.launch { repository.setPillOpacity(opacity) } },
+            onHudScaleChanged = { scale -> serviceScope.launch { repository.setHudScale(scale) } },
+            onCrosshairStyleChanged = { style -> serviceScope.launch { repository.setCrosshairStyle(style) } },
+            onCrosshairSizeChanged = { size -> serviceScope.launch { repository.setCrosshairSize(size) } },
+            onToggleNametagOverlay = { enabled -> serviceScope.launch { repository.setShowNametagInOverlay(enabled) } },
+            onToggleWatermarkOverlay = { enabled -> serviceScope.launch { repository.setShowWatermarkInOverlay(enabled) } },
+            onToggleBottomRightBrandText = { enabled -> serviceScope.launch { repository.setShowBottomRightBrandText(enabled) } },
+            onToggleFloatingPill = { enabled -> serviceScope.launch { repository.setShowFloatingPill(enabled) } },
+            onToggle24HourClock = { enabled -> serviceScope.launch { repository.setUse24HourClock(enabled) } },
+            onToggleSnapToEdge = { enabled -> serviceScope.launch { repository.setSnapToEdge(enabled) } },
+            onToggleLockPosition = { enabled -> serviceScope.launch { repository.setLockPosition(enabled) } },
+            onSelectAccent = { accent -> serviceScope.launch { repository.setAccent(accent) } },
+            onSelectThemeStyle = { style -> serviceScope.launch { repository.setThemeStyle(style) } },
+            onSelectFpsMode = { mode -> serviceScope.launch { repository.setFpsTargetMode(mode) } },
             onCopyVsyncSnippet = {
                 DisplayModeHelper.copyVsyncSnippet(this)
                 Toast.makeText(this, "Copied gfx_vsync:0 & gfx_max_framerate:0", Toast.LENGTH_SHORT).show()
             },
+            onOpenHudEditor = {
+                setMenuOpen(false)
+                setHudEditorOpen(true)
+            },
+            onResetAllHudPositions = {
+                serviceScope.launch { repository.resetAllHudPositions() }
+                Toast.makeText(this, "HUD positions reset", Toast.LENGTH_SHORT).show()
+            },
             onLaunchMinecraft = {
-                isMenuOpen = false
-                removeViewSafe(menuView)
-                menuView = null
-                syncPillView()
+                setMenuOpen(false)
                 BedrockHelper.launchBedrock(this, currentPrefs.launchMode)
             },
-            onCloseMenu = {
-                isMenuOpen = false
-                removeViewSafe(menuView)
-                menuView = null
-                syncPillView()
-            },
+            onCloseMenu = { setMenuOpen(false) },
             onStopService = { stopSelf() },
         )
 
@@ -460,10 +697,8 @@ class OverlayService : Service() {
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val metrics = resources.displayMetrics
-                    val maxX = (metrics.widthPixels - refs.root.width).coerceAtLeast(0)
-                    val maxY = (metrics.heightPixels - refs.root.height).coerceAtLeast(0)
-                    existingParams.x = (startX + (event.rawX - touchX).toInt()).coerceIn(0, maxX)
-                    existingParams.y = (startY + (event.rawY - touchY).toInt()).coerceIn(0, maxY)
+                    existingParams.x = (startX + (event.rawX - touchX).toInt()).coerceIn(0, (metrics.widthPixels - refs.root.width).coerceAtLeast(0))
+                    existingParams.y = (startY + (event.rawY - touchY).toInt()).coerceIn(0, (metrics.heightPixels - refs.root.height).coerceAtLeast(0))
                     updateViewSafe(refs.root, existingParams)
                     true
                 }
@@ -474,62 +709,6 @@ class OverlayService : Service() {
         removeViewSafe(menuView)
         menuView = refs.root
         addViewSafe(refs.root, existingParams)
-    }
-
-    private fun refreshHudLayer() {
-        val container = hudContainer ?: return
-        val enabled = currentPrefs.enabledMods
-        val accentHex = currentPrefs.accent.brightHex
-        container.removeAllViews()
-
-        fun addBadge(label: String, value: String) {
-            val badge = OverlayUiBuilder.buildHudBadge(this, label, value, accentHex)
-            container.addView(
-                badge,
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                ).apply { marginEnd = OverlayUiBuilder.dp(this@OverlayService, 6f) }
-            )
-        }
-
-        if (currentPrefs.showNametagInOverlay) {
-            val tagPrefix = if (currentPrefs.nametagRank.badgeText.isNotEmpty()) {
-                "${currentPrefs.nametagRank.badgeText} "
-            } else ""
-            addBadge(tagPrefix.ifEmpty { "TAG" }, currentPrefs.customNametag)
-        }
-        if (enabled.contains(ModCatalog.MOD_KEYBIND_BADGE)) {
-            addBadge(currentPrefs.pillLabel.label, currentPrefs.activeProfile.label.substringBefore(" "))
-        }
-        if (enabled.contains(ModCatalog.MOD_FPS)) {
-            val fpsText = if (currentTelemetry.fps > 0) "${currentTelemetry.fps}" else "--"
-            addBadge("FPS", fpsText)
-        }
-        if (enabled.contains(ModCatalog.MOD_SESSION_TIMER)) {
-            val elapsedSec = ((System.currentTimeMillis() - sessionStartMs) / 1000L).coerceAtLeast(0L)
-            val mins = elapsedSec / 60L
-            val secs = elapsedSec % 60L
-            addBadge("TIME", String.format(Locale.US, "%02d:%02d", mins, secs))
-        }
-        if (enabled.contains(ModCatalog.MOD_BATTERY)) {
-            val temp = String.format(Locale.US, "%.1f°", currentTelemetry.batteryTempC)
-            val bolt = if (currentTelemetry.isCharging) "⚡" else ""
-            addBadge("BAT", "${currentTelemetry.batteryPercent}%$bolt $temp")
-        }
-        if (enabled.contains(ModCatalog.MOD_MEMORY)) {
-            val gb = currentTelemetry.usedRamMb / 1024f
-            addBadge("RAM", String.format(Locale.US, "%.1fG", gb))
-        }
-        if (enabled.contains(ModCatalog.MOD_CLOCK)) {
-            val pattern = if (currentPrefs.use24HourClock) "HH:mm" else "h:mm a"
-            addBadge("CLK", SimpleDateFormat(pattern, Locale.getDefault()).format(Date()))
-        }
-        if (enabled.contains(ModCatalog.MOD_COMPASS) && currentTelemetry.hasCompassSensor) {
-            addBadge("DIR", "${currentTelemetry.cardinal} ${currentTelemetry.headingDegrees}°")
-        }
-
-        container.visibility = if (container.childCount > 0) View.VISIBLE else View.GONE
     }
 
     private fun refreshWatermarkLayer() {
@@ -550,7 +729,7 @@ class OverlayService : Service() {
         ).apply {
             gravity = Gravity.TOP or Gravity.END
             x = OverlayUiBuilder.dp(this@OverlayService, 12f)
-            y = OverlayUiBuilder.dp(this@OverlayService, 40f)
+            y = OverlayUiBuilder.dp(this@OverlayService, 14f)
         }.also { watermarkParams = it }
 
         val badge = OverlayUiBuilder.buildWatermarkBadge(
@@ -563,33 +742,6 @@ class OverlayService : Service() {
         addViewSafe(badge, params)
     }
 
-    private fun refreshBottomRightBrandLayer() {
-        val old = bottomRightBrandView
-        if (!currentPrefs.showBottomRightBrandText) {
-            removeViewSafe(old)
-            bottomRightBrandView = null
-            return
-        }
-        val params = bottomRightBrandParams ?: WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            overlayType,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.BOTTOM or Gravity.END
-            x = OverlayUiBuilder.dp(this@OverlayService, 18f)
-            y = OverlayUiBuilder.dp(this@OverlayService, 14f)
-        }.also { bottomRightBrandParams = it }
-
-        val brandText = OverlayUiBuilder.buildBottomRightBrandText(this, currentPrefs)
-        removeViewSafe(old)
-        bottomRightBrandView = brandText
-        addViewSafe(brandText, params)
-    }
-
     private fun applyHighRefreshHint() {
         val enabled = currentPrefs.enabledMods.contains(ModCatalog.MOD_FPS_UNCAPPER)
         val pParams = pillParams
@@ -598,12 +750,23 @@ class OverlayService : Service() {
             DisplayModeHelper.applyPreferredRefreshRate(pParams, this, enabled, currentPrefs.fpsTargetMode)
             updateViewSafe(pView, pParams)
         }
-        val hParams = hudParams
-        val hView = hudContainer
-        if (hParams != null && hView != null) {
-            DisplayModeHelper.applyPreferredRefreshRate(hParams, this, enabled, currentPrefs.fpsTargetMode)
-            updateViewSafe(hView, hParams)
+        hudViews.forEach { (key, view) ->
+            val hp = hudParamsMap[key] ?: return@forEach
+            DisplayModeHelper.applyPreferredRefreshRate(hp, this, enabled, currentPrefs.fpsTargetMode)
+            updateViewSafe(view, hp)
         }
+    }
+
+    private fun applyVisibilityForForeground() {
+        val hideInLauncher = OverlayStateBus.isLauncherForeground.value
+        val vis = if (hideInLauncher) View.GONE else View.VISIBLE
+        pillView?.visibility = if (hideInLauncher || !currentPrefs.showFloatingPill) View.GONE else View.VISIBLE
+        watermarkView?.visibility = if (hideInLauncher || !currentPrefs.showWatermarkInOverlay) View.GONE else View.VISIBLE
+        hudViews.values.forEach { it.visibility = vis }
+        crosshairView?.visibility = if (hideInLauncher || !currentPrefs.enabledMods.contains(ModCatalog.MOD_CROSSHAIR)) View.GONE else View.VISIBLE
+        gridGuideView?.visibility = if (hideInLauncher || !isHudEditorOpen) View.GONE else View.VISIBLE
+        editorToolbarView?.visibility = if (hideInLauncher || !isHudEditorOpen) View.GONE else View.VISIBLE
+        menuView?.visibility = if (hideInLauncher || !isMenuOpen) View.GONE else View.VISIBLE
     }
 
     private fun refreshCrosshairLayer() {
@@ -612,7 +775,7 @@ class OverlayService : Service() {
         view.style = currentPrefs.crosshairStyle
         view.sizeDp = currentPrefs.crosshairSizeDp
         view.accentColor = currentPrefs.accent.brightHex
-        view.visibility = if (enabled) View.VISIBLE else View.GONE
+        view.visibility = if (enabled && !OverlayStateBus.isLauncherForeground.value) View.VISIBLE else View.GONE
     }
 
     private fun addViewSafe(view: View?, params: WindowManager.LayoutParams?) {
@@ -634,19 +797,39 @@ class OverlayService : Service() {
         const val CHANNEL_ID = "oneclient_overlay_channel"
         const val NOTIFICATION_ID = 4201
         const val ACTION_STOP = "com.example.overlay.ACTION_STOP"
+        const val ACTION_TOGGLE_MENU = "com.example.overlay.ACTION_TOGGLE_MENU"
+        const val ACTION_OPEN_HUD_EDITOR = "com.example.overlay.ACTION_OPEN_HUD_EDITOR"
+        const val ACTION_CLOSE_OVERLAY_UI = "com.example.overlay.ACTION_CLOSE_OVERLAY_UI"
 
         fun start(context: Context) {
-            val intent = Intent(context, OverlayService::class.java)
+            sendAction(context, null)
+        }
+
+        fun toggleMenu(context: Context) {
+            sendAction(context, ACTION_TOGGLE_MENU)
+        }
+
+        fun openHudEditor(context: Context) {
+            sendAction(context, ACTION_OPEN_HUD_EDITOR)
+        }
+
+        fun closeOverlayUi(context: Context) {
+            sendAction(context, ACTION_CLOSE_OVERLAY_UI)
+        }
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, OverlayService::class.java))
+        }
+
+        private fun sendAction(context: Context, action: String?) {
+            val intent = Intent(context, OverlayService::class.java).apply {
+                if (action != null) this.action = action
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
             } else {
                 context.startService(intent)
             }
-        }
-
-        fun stop(context: Context) {
-            val intent = Intent(context, OverlayService::class.java)
-            context.stopService(intent)
         }
     }
 }

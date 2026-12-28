@@ -254,6 +254,7 @@ fun OneClientToggle(
 fun InAppFloatingRShiftOverlay(
     prefs: OverlayPreferences,
     maxRefreshRateHz: Int = 60,
+    showPill: Boolean = false,
     isMenuOpen: Boolean,
     onToggleMenu: () -> Unit,
     onCloseMenu: () -> Unit,
@@ -288,7 +289,8 @@ fun InAppFloatingRShiftOverlay(
             mutableFloatStateOf((maxHeightPx * 0.62f).coerceIn(100f, (maxHeightPx - pillHeightPx - 120f).coerceAtLeast(100f)))
         }
 
-        // Draggable Floating R-SHIFT Pill
+        // Optional minimalist R-SHIFT preview pill (hidden by default so no floating icon sits over launcher)
+        if (showPill) {
         Box(
             modifier = Modifier
                 .offset {
@@ -386,6 +388,7 @@ fun InAppFloatingRShiftOverlay(
                     }
                 }
             }
+        }
         }
 
         // Expandable OneClient Mod Menu Modal
@@ -553,26 +556,37 @@ private fun FloatingModMenuCard(
                 ) {
                     OneConfigTab.entries.forEach { tab ->
                         val active = tab == activeTab
-                        Box(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 42.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(7.dp))
                                 .background(
-                                    if (active) MaterialTheme.colorScheme.primaryContainer
+                                    if (active) Color(0xFF13223B)
                                     else Color.Transparent
                                 )
                                 .border(
-                                    1.dp,
-                                    if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                                    0.8.dp,
+                                    if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
                                     else Color.Transparent,
-                                    RoundedCornerShape(8.dp),
+                                    RoundedCornerShape(7.dp),
                                 )
                                 .clickable { onSelectTab(tab) }
-                                .padding(horizontal = 10.dp)
+                                .padding(horizontal = 6.dp)
                                 .testTag("oneconfig_tab_${tab.name.lowercase()}"),
-                            contentAlignment = Alignment.CenterStart,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(3.dp)
+                                    .height(14.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(
+                                        if (active) MaterialTheme.colorScheme.onPrimaryContainer
+                                        else Color.Transparent
+                                    )
+                            )
+                            Spacer(modifier = Modifier.width(7.dp))
                             Text(
                                 text = tab.label,
                                 style = MaterialTheme.typography.labelMedium,
@@ -965,14 +979,17 @@ private fun QuickToggleRow(
         )
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .background(if (checked) MaterialTheme.colorScheme.primary else Color(0xFF1B2A46))
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .size(width = 36.dp, height = 20.dp)
+                .clip(RoundedCornerShape(50))
+                .background(if (checked) MaterialTheme.colorScheme.primary else Color(0xFF1E2D47))
+                .padding(2.5.dp),
+            contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
         ) {
-            Text(
-                text = if (checked) "ON" else "OFF",
-                style = MaterialTheme.typography.labelSmall,
-                color = if (checked) IceWhite else MaterialTheme.colorScheme.onSurfaceVariant,
+            Box(
+                modifier = Modifier
+                    .size(15.dp)
+                    .clip(CircleShape)
+                    .background(IceWhite)
             )
         }
     }
