@@ -371,6 +371,8 @@ private fun OneClientLauncherApp(
                                     LauncherTab.HOME -> LaunchScreen(
                                         state = state,
                                         onLaunchNormalGame = { triggerLaunch(LaunchTarget.NORMAL) },
+                                        onLaunchSingleplayer = { triggerLaunch(LaunchTarget.SINGLEPLAYER) },
+                                        onLaunchMultiplayer = { triggerLaunch(LaunchTarget.MULTIPLAYER) },
                                         onSelectServer = { server ->
                                             viewModel.setSelectedServer(server.name, server.host, server.port)
                                         },

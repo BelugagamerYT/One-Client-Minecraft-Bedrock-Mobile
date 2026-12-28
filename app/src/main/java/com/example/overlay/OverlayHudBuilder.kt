@@ -7,8 +7,10 @@ import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.example.R
 import com.example.data.HudLayoutDefaults
 import com.example.data.HudModuleKeys
 import com.example.data.ModCatalog
@@ -286,19 +288,36 @@ object OverlayHudBuilder {
 
     private fun buildBrandWordmark(context: Context, prefs: OverlayPreferences, scale: Float): View {
         val accentBright = prefs.accent.brightHex
-        return TextView(context).apply {
-            text = "ONECLIENT"
-            setTextColor(Color.argb((prefs.pillOpacity.coerceIn(0.4f, 0.96f) * 235).toInt(), 234, 242, 255))
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 20f * scale)
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            letterSpacing = 0.14f
-            setShadowLayer(12f, 0f, 3f, accentBright)
+        val alphaVal = prefs.pillOpacity.coerceIn(0.45f, 0.96f)
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            alpha = alphaVal
             setPadding(
                 OverlayUiBuilder.dp(context, 6f),
-                OverlayUiBuilder.dp(context, 2f),
+                OverlayUiBuilder.dp(context, 3f),
                 OverlayUiBuilder.dp(context, 6f),
-                OverlayUiBuilder.dp(context, 2f),
+                OverlayUiBuilder.dp(context, 3f),
             )
+            addView(
+                ImageView(context).apply {
+                    setImageResource(R.drawable.ic_oneclient_mark)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    contentDescription = "OneClient official logo mark"
+                },
+                LinearLayout.LayoutParams(
+                    OverlayUiBuilder.dp(context, 28f * scale),
+                    OverlayUiBuilder.dp(context, 28f * scale),
+                ).apply { marginEnd = OverlayUiBuilder.dp(context, 8f * scale) },
+            )
+            addView(TextView(context).apply {
+                text = "ONECLIENT"
+                setTextColor(Color.argb(242, 243, 246, 250))
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 20f * scale)
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                letterSpacing = 0.14f
+                setShadowLayer(12f, 0f, 3f, accentBright)
+            })
         }
     }
 

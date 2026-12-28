@@ -219,7 +219,7 @@ object HudLayoutDefaults {
         HudModuleKeys.ARMOR to HudNormalizedPos(0.82f, 0.44f),
         HudModuleKeys.REACH to HudNormalizedPos(0.82f, 0.24f),
         HudModuleKeys.COMBO to HudNormalizedPos(0.82f, 0.34f),
-        HudModuleKeys.BRAND_TEXT to HudNormalizedPos(0.76f, 0.86f),
+        HudModuleKeys.BRAND_TEXT to HudNormalizedPos(0.73f, 0.84f),
     )
 
     fun displayName(key: String): String = when (key) {

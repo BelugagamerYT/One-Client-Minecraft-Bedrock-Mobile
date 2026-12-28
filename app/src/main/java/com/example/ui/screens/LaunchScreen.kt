@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -78,6 +79,8 @@ import java.util.Locale
 fun LaunchScreen(
     state: LauncherUiState,
     onLaunchNormalGame: () -> Unit,
+    onLaunchSingleplayer: () -> Unit,
+    onLaunchMultiplayer: () -> Unit,
     onSelectServer: (ServerPreset) -> Unit,
     onJoinServer: (ServerPreset) -> Unit,
     onToggleSystemOverlay: () -> Unit,
@@ -170,15 +173,22 @@ fun LaunchScreen(
                             }
                         }
 
-                        // Compact minimal quick action buttons on right
+                        // Prominent Singleplayer & Multiplayer buttons matching OneClient style
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             MinimalIconAction(
                                 icon = Icons.Rounded.PlayArrow,
-                                label = "Launch",
+                                label = "Singleplayer",
                                 active = false,
                                 highlighted = true,
-                                onClick = onLaunchNormalGame,
-                                modifier = Modifier.testTag("hero_launch_game_button"),
+                                onClick = onLaunchSingleplayer,
+                                modifier = Modifier.testTag("hero_singleplayer_button"),
+                            )
+                            MinimalIconAction(
+                                icon = Icons.Rounded.Public,
+                                label = "Multiplayer",
+                                active = false,
+                                onClick = onLaunchMultiplayer,
+                                modifier = Modifier.testTag("hero_multiplayer_button"),
                             )
                             MinimalIconAction(
                                 icon = Icons.Rounded.Layers,
@@ -186,13 +196,6 @@ fun LaunchScreen(
                                 active = state.isOverlayServiceRunning,
                                 onClick = onToggleSystemOverlay,
                                 modifier = Modifier.testTag("toggle_overlay_button"),
-                            )
-                            MinimalIconAction(
-                                icon = Icons.Rounded.Tune,
-                                label = "R-SHIFT",
-                                active = false,
-                                onClick = onOpenRShiftPreview,
-                                modifier = Modifier.testTag("open_rshift_preview_button"),
                             )
                         }
                     }

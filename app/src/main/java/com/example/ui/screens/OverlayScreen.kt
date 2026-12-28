@@ -264,16 +264,22 @@ fun OverlayScreen(
                         }
 
                         if (state.prefs.showBottomRightBrandText) {
-                            Text(
-                                text = "ONECLIENT",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = IceWhite.copy(alpha = 0.88f),
-                                letterSpacing = 2.sp,
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
                                     .padding(end = 14.dp, bottom = 10.dp),
-                            )
+                            ) {
+                                OneClientLogoMark(size = 20.dp)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "ONECLIENT",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = IceWhite.copy(alpha = 0.9f),
+                                    letterSpacing = 2.sp,
+                                )
+                            }
                         }
                     }
 
@@ -594,8 +600,8 @@ fun OverlayScreen(
                     onCheckedChange = onShowWatermarkChange,
                 )
                 OverlayToggleRow(
-                    title = "Bottom-Right Large ONECLIENT Text",
-                    subtitle = "Float large ONECLIENT text in the bottom-right corner over Bedrock & inventory (click-through)",
+                    title = "In-Game & Pause Menu Logo + ONECLIENT",
+                    subtitle = "Float your uploaded OneClient logo + large ONECLIENT text over Bedrock gameplay and pause menu",
                     checked = state.prefs.showBottomRightBrandText,
                     onCheckedChange = onShowBottomRightBrandTextChange,
                 )

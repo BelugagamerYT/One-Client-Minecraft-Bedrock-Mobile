@@ -1,5 +1,5 @@
 {
-  "name": "Minecraft Launcher",
+  "name": "One Client",
   "description": "OneClient dark-blue Minecraft Bedrock launcher with a draggable floating R-SHIFT HUD and mod menu overlay.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

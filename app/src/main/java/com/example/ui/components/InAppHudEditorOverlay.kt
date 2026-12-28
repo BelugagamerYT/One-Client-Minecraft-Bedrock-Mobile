@@ -264,14 +264,20 @@ private fun HudPreviewChip(
     val accent = MaterialTheme.colorScheme.onPrimaryContainer
 
     when (key) {
-        HudModuleKeys.BRAND_TEXT -> Text(
-            text = "ONECLIENT",
-            color = IceWhite.copy(alpha = prefs.pillOpacity.coerceIn(0.4f, 0.96f)),
-            fontSize = (20f * scale).sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 2.sp,
+        HudModuleKeys.BRAND_TEXT -> Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-        )
+        ) {
+            OneClientLogoMark(size = (26f * scale).dp)
+            Spacer(modifier = Modifier.width((8f * scale).dp))
+            Text(
+                text = "ONECLIENT",
+                color = IceWhite.copy(alpha = prefs.pillOpacity.coerceIn(0.45f, 0.96f)),
+                fontSize = (20f * scale).sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp,
+            )
+        }
         HudModuleKeys.KEYSTROKES -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
             KeyCap("W", 24f * scale)
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
