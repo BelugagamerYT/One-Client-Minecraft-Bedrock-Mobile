@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">Minecraft Launcher</string>
+    <string name="brand_oneclient">ONECLIENT</string>
+    <string name="brand_bedrock_edition">BEDROCK EDITION</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_clusters">Clusters</string>
+    <string name="nav_browser">Browser</string>
+    <string name="nav_hud">HUD</string>
+    <string name="nav_settings">Settings</string>
+    <string name="action_launch_bedrock">LAUNCH BEDROCK</string>
+    <string name="action_launch_with_overlay">Launch + R-SHIFT Overlay</string>
+    <string name="action_get_minecraft">GET ON PLAY STORE</string>
+    <string name="action_enable_overlay">ENABLE OVERLAY</string>
+    <string name="action_stop_overlay">STOP OVERLAY</string>
+    <string name="action_grant_permission">GRANT PERMISSION</string>
+    <string name="action_preview_overlay">PREVIEW IN-APP</string>
+    <string name="action_hide_preview">HIDE PREVIEW</string>
+    <string name="overlay_channel_name">R-SHIFT Mod Overlay</string>
+    <string name="overlay_channel_desc">Keeps the draggable R-SHIFT mod menu and HUD overlays active over Minecraft Bedrock.</string>
+    <string name="overlay_notif_title">OneClient Overlay Active</string>
+    <string name="overlay_notif_text">Tap R-SHIFT pill to open the mod menu over Minecraft.</string>
+    <string name="overlay_notif_stop">Stop</string>
+    <string name="cd_hero_banner">Dark blue voxel floating island landscape</string>
+    <string name="cd_overlay_backdrop">Wireframe dark blue voxel terrain backdrop</string>
+    <string name="cd_rshift_pill">Draggable R-SHIFT mod menu trigger</string>
+    <string name="cd_close_menu">Close mod menu</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_launcher_logo">OneClient launcher emblem</string>
+    <string name="cd_toggle_mod">Toggle mod</string>
+    <string name="cd_profile_icon">Profile icon</string>
+</resources>
