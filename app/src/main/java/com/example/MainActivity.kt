@@ -95,6 +95,7 @@ import com.example.ui.screens.ClustersScreen
 import com.example.ui.screens.LaunchScreen
 import com.example.ui.screens.ModsScreen
 import com.example.ui.screens.OverlayScreen
+import com.example.ui.screens.PolyPlusBedrockScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.WindowsLaunchDock
 import com.example.ui.theme.CoralError
@@ -315,7 +316,7 @@ private fun OneClientLauncherApp(
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 bottomBar = {
-                    if (state.selectedTab == LauncherTab.HOME) {
+                    if (state.selectedTab != LauncherTab.HOME) {
                         WindowsLaunchDock(
                             state = state,
                             onLaunchNormalGame = { triggerLaunch(LaunchTarget.NORMAL) },
@@ -336,31 +337,35 @@ private fun OneClientLauncherApp(
                     border = if (compactFrame) BorderStroke(1.dp, NavyOutline) else null,
                 ) {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        // Authentic Windows Desktop Launcher Title Bar
-                        WindowsTitleBar(
-                            state = state,
-                            onNametagClick = { viewModel.selectTab(LauncherTab.HUD) },
-                            onMinimize = {
-                                viewModel.setInAppPreviewEnabled(!state.isInAppPreviewEnabled)
-                            },
-                            onToggleMaximize = { compactFrame = !compactFrame },
-                            onClose = {
-                                if (state.isInAppMenuOpen) viewModel.setInAppMenuOpen(false)
-                                else viewModel.selectTab(LauncherTab.HOME)
-                            },
-                        )
-
-                        Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                            // Exact OneLauncher Desktop Left Sidebar
-                            WindowsLeftSidebar(
+                        if (state.selectedTab != LauncherTab.HOME) {
+                            // Authentic Windows Desktop Launcher Title Bar
+                            WindowsTitleBar(
                                 state = state,
-                                selectedTab = state.selectedTab,
-                                onSelectTab = viewModel::selectTab,
-                                onOpenHud = { viewModel.selectTab(LauncherTab.HUD) },
-                                onOpenRShift = {
-                                    viewModel.setInAppMenuOpen(true)
+                                onNametagClick = { viewModel.selectTab(LauncherTab.HUD) },
+                                onMinimize = {
+                                    viewModel.setInAppPreviewEnabled(!state.isInAppPreviewEnabled)
+                                },
+                                onToggleMaximize = { compactFrame = !compactFrame },
+                                onClose = {
+                                    if (state.isInAppMenuOpen) viewModel.setInAppMenuOpen(false)
+                                    else viewModel.selectTab(LauncherTab.HOME)
                                 },
                             )
+                        }
+
+                        Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            if (state.selectedTab != LauncherTab.HOME) {
+                                // Exact OneLauncher Desktop Left Sidebar
+                                WindowsLeftSidebar(
+                                    state = state,
+                                    selectedTab = state.selectedTab,
+                                    onSelectTab = viewModel::selectTab,
+                                    onOpenHud = { viewModel.selectTab(LauncherTab.HUD) },
+                                    onOpenRShift = {
+                                        viewModel.setInAppMenuOpen(true)
+                                    },
+                                )
+                            }
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
@@ -368,24 +373,14 @@ private fun OneClientLauncherApp(
                                 contentAlignment = Alignment.TopCenter,
                             ) {
                                 when (state.selectedTab) {
-                                    LauncherTab.HOME -> LaunchScreen(
-                                        state = state,
-                                        onLaunchNormalGame = { triggerLaunch(LaunchTarget.NORMAL) },
-                                        onLaunchSingleplayer = { triggerLaunch(LaunchTarget.SINGLEPLAYER) },
-                                        onLaunchMultiplayer = { triggerLaunch(LaunchTarget.MULTIPLAYER) },
-                                        onSelectServer = { server ->
-                                            viewModel.setSelectedServer(server.name, server.host, server.port)
-                                        },
-                                        onJoinServer = { server ->
-                                            viewModel.joinOfficialServer(server.name, server.host, server.port)
-                                        },
-                                        onToggleSystemOverlay = viewModel::toggleSystemOverlay,
-                                        onSelectProfile = viewModel::applyProfile,
+                                    LauncherTab.HOME -> PolyPlusBedrockScreen(
+                                        bedrockVersion = state.bedrockStatus.versionName,
+                                        installed = state.bedrockStatus.isInstalled,
+                                        onPlay = { triggerLaunch(LaunchTarget.NORMAL) },
+                                        onSingleplayer = { triggerLaunch(LaunchTarget.SINGLEPLAYER) },
+                                        onMultiplayer = { triggerLaunch(LaunchTarget.MULTIPLAYER) },
                                         onOpenMods = { viewModel.selectTab(LauncherTab.BROWSER) },
-                                        onOpenOverlayTab = { viewModel.selectTab(LauncherTab.HUD) },
-                                        onOpenRShiftPreview = {
-                                            viewModel.setInAppMenuOpen(true)
-                                        },
+                                        onOpenSettings = { viewModel.selectTab(LauncherTab.SETTINGS) },
                                     )
                                     LauncherTab.CLUSTERS -> ClustersScreen(
                                         state = state,
