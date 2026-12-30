@@ -53,15 +53,11 @@ fun OneLauncherHomeScreen(
     bedrockVersion: String?,
     installed: Boolean,
     onPlay: () -> Unit,
-    onOpenVersions: () -> Unit,
     onOpenMods: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenSocial: () -> Unit,
-    onOpenNotifications: () -> Unit,
 ) {
     val context = LocalContext.current
     val backgroundArt = remember(context) { OneLauncherAssets.background(context) }
-    val accountAvatar = remember(context) { OneLauncherAssets.avatar(context) }
     val poppins = remember(context) { OneLauncherAssets.poppins(context) }
     val page = Color(0xFF11171C)
     val pageElevated = Color(0xFF151C22)
@@ -141,15 +137,10 @@ fun OneLauncherHomeScreen(
         )
 
         Column(Modifier.fillMaxSize()) {
-            // AppNavbar: 80dp height, compact Polyfrost mark, centered route links and account controls.
+            // Minimal navigation requested: Home, Mods and Settings only.
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(80.dp)
-                    .graphicsLayer {
-                        translationY = (1f - navIntro) * -80.dp.toPx()
-                        alpha = navIntro
-                    }
+                modifier = Modifier.fillMaxWidth()
+                    .height(72.dp)
                     .padding(horizontal = if (compact) 16.dp else 40.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -158,76 +149,18 @@ fun OneLauncherHomeScreen(
                     contentDescription = "OneLauncher",
                     modifier = Modifier.size(32.dp)
                 )
-                if (!compact) {
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        "OneClient",
-                        color = primaryText,
-                        fontFamily = poppins,
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                Spacer(Modifier.width(if (compact) 10.dp else 24.dp))
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = if (compact) Arrangement.Start else Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    HomeNavLink("Home", selectedNav == "Home", compact, borderColor, primaryText, secondaryText, poppins) {
-                        selectedNav = "Home"
-                    }
-                    HomeNavLink("Versions", selectedNav == "Versions", compact, borderColor, primaryText, secondaryText, poppins) {
-                        selectedNav = "Versions"
-                        onOpenVersions()
-                    }
-                    HomeNavLink("Browse", selectedNav == "Browse", compact, borderColor, primaryText, secondaryText, poppins) {
-                        selectedNav = "Browse"
-                        onOpenMods()
-                    }
-                    HomeNavLink("Wardrobe", selectedNav == "Wardrobe", compact, borderColor, primaryText, secondaryText, poppins) {
-                        selectedNav = "Wardrobe"
-                        onOpenMods()
-                    }
-                }
-                Spacer(Modifier.width(if (compact) 4.dp else 16.dp))
-                IconButton(
-                    onClick = onOpenSocial,
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Image(painter = painterResource(R.drawable.onelauncher_social), contentDescription = "Servers and multiplayer", modifier = Modifier.size(20.dp))
-                }
-                IconButton(
-                    onClick = onOpenNotifications,
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Image(painter = painterResource(R.drawable.onelauncher_bell), contentDescription = "Notifications and permissions", modifier = Modifier.size(20.dp))
-                }
-                Box(
-                    Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onOpenSettings),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (accountAvatar != null) {
-                        Image(
-                            bitmap = accountAvatar,
-                            contentDescription = "Account avatar",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(28.dp).clip(CircleShape)
-                        )
-                    } else {
-                        Image(painter = painterResource(R.drawable.onelauncher_logo_mark), contentDescription = "Account", modifier = Modifier.size(28.dp))
-                    }
-                    Box(
-                        Modifier.align(Alignment.BottomEnd).size(16.dp).clip(RoundedCornerShape(6.dp))
-                            .background(pageElevated).border(1.dp, borderColor, RoundedCornerShape(6.dp))
-                            .clickable(onClick = onOpenSettings),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(painter = painterResource(R.drawable.onelauncher_settings_gear), contentDescription = "Account settings", modifier = Modifier.size(11.dp))
-                    }
-                }
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "OneClient",
+                    color = primaryText,
+                    fontFamily = poppins,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.weight(1f))
+                HomeNavLink("Home", true, compact, borderColor, primaryText, secondaryText, poppins) {}
+                HomeNavLink("Mods", false, compact, borderColor, primaryText, secondaryText, poppins, onOpenMods)
+                HomeNavLink("Settings", false, compact, borderColor, primaryText, secondaryText, poppins, onOpenSettings)
             }
 
             // ActiveClusterPanel: centered vertically in the flexible home area.
@@ -328,12 +261,6 @@ fun OneLauncherHomeScreen(
                     poppins = poppins,
                     progress = cardsIntro,
                     width = recentCardWidth
-                )
-                OtherVersionsTile(
-                    borderColor = borderColor,
-                    primaryText = primaryText,
-                    onClick = onOpenVersions,
-                    progress = moreTileIntro
                 )
             }
             Spacer(Modifier.height(if (compact) 20.dp else 32.dp))
