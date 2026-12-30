@@ -2,7 +2,6 @@ package com.example.ui.screens
 
 import android.content.Context
 import android.graphics.BitmapFactory
-import android.graphics.Typeface
 import android.util.Base64
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -12,9 +11,8 @@ import androidx.compose.ui.text.font.FontWeight
 import java.io.File
 
 /**
- * Loads the original OneLauncher artwork and Poppins font files bundled in assets.
- * The upstream binary assets are stored as base64 text so they can be maintained
- * through the repository's text-file workflow; they are decoded once and cached.
+ * Loads the original OneLauncher artwork and Poppins typefaces from bundled upstream assets.
+ * Binary assets are stored as base64 text for repository maintenance and decoded once.
  */
 internal object OneLauncherAssets {
     @Volatile private var backgroundCache: ImageBitmap? = null
@@ -41,26 +39,22 @@ internal object OneLauncherAssets {
         fontCache?.let { return it }
         synchronized(this) {
             fontCache?.let { return it }
-            val regular = typeface(context, "Poppins-Regular.ttf")
-            val medium = typeface(context, "Poppins-Medium.ttf")
-            val semibold = typeface(context, "Poppins-SemiBold.ttf")
-            val bold = typeface(context, "Poppins-Bold.ttf")
             return FontFamily(
-                Font(typeface = regular, weight = FontWeight.Normal),
-                Font(typeface = medium, weight = FontWeight.Medium),
-                Font(typeface = semibold, weight = FontWeight.SemiBold),
-                Font(typeface = bold, weight = FontWeight.Bold),
+                Font(file = typefaceFile(context, "Poppins-Regular.ttf"), weight = FontWeight.Normal),
+                Font(file = typefaceFile(context, "Poppins-Medium.ttf"), weight = FontWeight.Medium),
+                Font(file = typefaceFile(context, "Poppins-SemiBold.ttf"), weight = FontWeight.SemiBold),
+                Font(file = typefaceFile(context, "Poppins-Bold.ttf"), weight = FontWeight.Bold),
             ).also { fontCache = it }
         }
     }
 
-    private fun typeface(context: Context, name: String): Typeface {
+    private fun typefaceFile(context: Context, name: String): File {
         val file = File(context.cacheDir, "oneclient-$name")
         if (!file.exists() || file.length() == 0L) {
             val bytes = readBinaryAsset(context, "polyfrost/onelauncher/$name.b64")
             file.writeBytes(bytes)
         }
-        return Typeface.createFromFile(file)
+        return file
     }
 
     private fun readBinaryAsset(context: Context, path: String): ByteArray {
