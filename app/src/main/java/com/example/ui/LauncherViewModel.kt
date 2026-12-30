@@ -75,26 +75,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val telemetry = MutableStateFlow(TelemetrySnapshot())
     private val activeLaunchAnimation = MutableStateFlow<LaunchTarget?>(null)
     private val showWelcomeTour = MutableStateFlow(false)
-    private var didCheckInitialTour = false
 
     private val _events = MutableSharedFlow<LauncherEvent>()
     val events: SharedFlow<LauncherEvent> = _events.asSharedFlow()
 
     private val telemetryMonitor = DeviceTelemetryMonitor(application) { snapshot ->
         telemetry.value = snapshot
-    }
-
-    init {
-        viewModelScope.launch {
-            repository.preferencesFlow.collect { prefs ->
-                if (!didCheckInitialTour) {
-                    didCheckInitialTour = true
-                    if (!prefs.hasCompletedTour) {
-                        showWelcomeTour.value = true
-                    }
-                }
-            }
-        }
     }
 
     private val supportedRates = DisplayModeHelper.getSupportedRefreshRatesHz(application)
