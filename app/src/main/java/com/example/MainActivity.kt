@@ -95,7 +95,7 @@ import com.example.ui.screens.ClustersScreen
 import com.example.ui.screens.LaunchScreen
 import com.example.ui.screens.ModsScreen
 import com.example.ui.screens.OverlayScreen
-import com.example.ui.screens.PolyPlusBedrockScreen
+import com.example.ui.screens.OneLauncherHomeScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.WindowsLaunchDock
 import com.example.ui.theme.CoralError
@@ -373,12 +373,11 @@ private fun OneClientLauncherApp(
                                 contentAlignment = Alignment.TopCenter,
                             ) {
                                 when (state.selectedTab) {
-                                    LauncherTab.HOME -> PolyPlusBedrockScreen(
+                                    LauncherTab.HOME -> OneLauncherHomeScreen(
                                         bedrockVersion = state.bedrockStatus.versionName,
                                         installed = state.bedrockStatus.isInstalled,
                                         onPlay = { triggerLaunch(LaunchTarget.NORMAL) },
-                                        onSingleplayer = { triggerLaunch(LaunchTarget.SINGLEPLAYER) },
-                                        onMultiplayer = { triggerLaunch(LaunchTarget.MULTIPLAYER) },
+                                        onOpenVersions = { viewModel.selectTab(LauncherTab.CLUSTERS) },
                                         onOpenMods = { viewModel.selectTab(LauncherTab.BROWSER) },
                                         onOpenSettings = { viewModel.selectTab(LauncherTab.SETTINGS) },
                                     )
