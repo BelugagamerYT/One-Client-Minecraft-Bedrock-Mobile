@@ -1,0 +1,8 @@
+{
+  "type": "preload-native",
+  "name": "ONE CLIENT Bedrock",
+  "author": "ONE CLIENT",
+  "version": "0.1.0",
+  "entry": "liboneclient_native.so",
+  "minecraft_versions": []
+}
