@@ -56,6 +56,8 @@ fun OneLauncherHomeScreen(
     onOpenVersions: () -> Unit,
     onOpenMods: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenSocial: () -> Unit,
+    onOpenNotifications: () -> Unit,
 ) {
     val context = LocalContext.current
     val backgroundArt = remember(context) { OneLauncherAssets.background(context) }
@@ -187,23 +189,26 @@ fun OneLauncherHomeScreen(
                     }
                     HomeNavLink("Wardrobe", selectedNav == "Wardrobe", compact, borderColor, primaryText, secondaryText, poppins) {
                         selectedNav = "Wardrobe"
-                        notice = "The official Wardrobe screen is part of OneLauncher. Its Bedrock cosmetics integration has not been ported yet."
+                        onOpenMods()
                     }
                 }
                 Spacer(Modifier.width(if (compact) 4.dp else 16.dp))
                 IconButton(
-                    onClick = { notice = "OneLauncher Social is shown in the official navbar. Bedrock social and party services are not connected yet." },
-                    modifier = Modifier.size(36.dp)
+                    onClick = onOpenSocial,
+                    modifier = Modifier.size(40.dp)
                 ) {
-                    Image(painter = painterResource(R.drawable.onelauncher_social), contentDescription = "Social", modifier = Modifier.size(20.dp))
+                    Image(painter = painterResource(R.drawable.onelauncher_social), contentDescription = "Servers and multiplayer", modifier = Modifier.size(20.dp))
                 }
                 IconButton(
-                    onClick = { notice = "Notifications will be connected when the Android notification center is ported." },
-                    modifier = Modifier.size(36.dp)
+                    onClick = onOpenNotifications,
+                    modifier = Modifier.size(40.dp)
                 ) {
-                    Image(painter = painterResource(R.drawable.onelauncher_bell), contentDescription = "Notifications", modifier = Modifier.size(20.dp))
+                    Image(painter = painterResource(R.drawable.onelauncher_bell), contentDescription = "Notifications and permissions", modifier = Modifier.size(20.dp))
                 }
-                Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onOpenSettings),
+                    contentAlignment = Alignment.Center
+                ) {
                     if (accountAvatar != null) {
                         Image(
                             bitmap = accountAvatar,
@@ -267,7 +272,7 @@ fun OneLauncherHomeScreen(
                     ) {
                         Button(
                             onClick = onPlay,
-                            enabled = installed,
+                            enabled = true,
                             shape = RoundedCornerShape(8.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = accent,
@@ -279,7 +284,7 @@ fun OneLauncherHomeScreen(
                             modifier = Modifier.height(40.dp)
                         ) {
                             Text(
-                                text = "Play",
+                                text = "Launch",
                                 color = Color.White,
                                 fontFamily = poppins,
                                 fontSize = 16.sp,
