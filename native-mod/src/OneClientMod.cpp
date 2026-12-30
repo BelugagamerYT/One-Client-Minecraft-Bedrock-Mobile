@@ -5,12 +5,17 @@
 
 namespace {
 
-constexpr std::string_view kModuleId = "oneclient.core";
-constexpr std::string_view kEnabledKey = "clientEnabled";
+constexpr const char* kModuleId = "oneclient.core";
+constexpr const char* kEnabledKey = "clientEnabled";
 
 class OneClientMod {
 public:
     OneClientMod() : self(*ll::mod::NativeMod::current()) {}
+
+    static OneClientMod& instance() {
+        static OneClientMod mod;
+        return mod;
+    }
 
     bool load() {
         self.getLogger().info("ONE CLIENT native module loaded through LeviLauncher Preloader.");
@@ -55,16 +60,9 @@ private:
     static void onConfigChanged(std::string_view moduleId,
                                 std::string_view key,
                                 std::string_view value) {
-        if (moduleId != kModuleId || key != kEnabledKey) {
-            return;
-        }
+        if (moduleId != kModuleId || key != kEnabledKey) return;
         OneClientMod::instance().self.getLogger().info(
             "Client feature toggle changed to {}", value);
-    }
-
-    static OneClientMod& instance() {
-        static OneClientMod mod;
-        return mod;
     }
 };
 
