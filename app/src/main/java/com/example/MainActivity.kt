@@ -331,12 +331,10 @@ private fun OneClientLauncherApp(
                     border = if (compactFrame) BorderStroke(1.dp, NavyOutline) else null,
                 ) {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        if (state.selectedTab != LauncherTab.HOME) {
-                            LauncherTopNavigation(
-                                selectedTab = state.selectedTab,
-                                onSelectTab = viewModel::selectTab,
-                            )
-                        }
+                        LauncherTopNavigation(
+                            selectedTab = state.selectedTab,
+                            onSelectTab = viewModel::selectTab,
+                        )
 
                         Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
                             Box(
