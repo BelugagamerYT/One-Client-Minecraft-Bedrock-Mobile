@@ -19,6 +19,7 @@ import java.io.File
 internal object OneLauncherAssets {
     @Volatile private var backgroundCache: ImageBitmap? = null
     @Volatile private var fontCache: FontFamily? = null
+    @Volatile private var avatarCache: ImageBitmap? = null
 
     fun background(context: Context): ImageBitmap? {
         backgroundCache?.let { return it }
@@ -26,6 +27,14 @@ internal object OneLauncherAssets {
             val bytes = readBinaryAsset(context, "polyfrost/onelauncher/CavesAndCliffs.jpg.b64")
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
         }.getOrNull()?.also { backgroundCache = it }
+    }
+
+    fun avatar(context: Context): ImageBitmap? {
+        avatarCache?.let { return it }
+        return runCatching {
+            val bytes = readBinaryAsset(context, "polyfrost/onelauncher/alex.png.b64")
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+        }.getOrNull()?.also { avatarCache = it }
     }
 
     fun poppins(context: Context): FontFamily {
