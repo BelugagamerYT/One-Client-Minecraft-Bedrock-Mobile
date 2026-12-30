@@ -138,32 +138,6 @@ fun OneLauncherHomeScreen(
         )
 
         Column(Modifier.fillMaxSize()) {
-            // Minimal navigation requested: Home, Mods and Settings only.
-            Row(
-                modifier = Modifier.fillMaxWidth()
-                    .height(72.dp)
-                    .padding(horizontal = if (compact) 16.dp else 40.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.onelauncher_logo_mark),
-                    contentDescription = "OneLauncher",
-                    modifier = Modifier.size(32.dp)
-                )
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    "OneClient",
-                    color = primaryText,
-                    fontFamily = poppins,
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(Modifier.weight(1f))
-                HomeNavLink("Home", true, compact, borderColor, primaryText, secondaryText, poppins, onOpenHome)
-                HomeNavLink("Mods", false, compact, borderColor, primaryText, secondaryText, poppins, onOpenMods)
-                HomeNavLink("Settings", false, compact, borderColor, primaryText, secondaryText, poppins, onOpenSettings)
-            }
-
             // ActiveClusterPanel: centered vertically in the flexible home area.
             Box(
                 modifier = Modifier
@@ -217,19 +191,7 @@ fun OneLauncherHomeScreen(
                                 fontWeight = FontWeight.Medium
                             )
                         }
-                        IconButton(
-                            onClick = onOpenSettings,
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0x18FFFFFF))
-                        ) {
-                            Image(
-                                painter = painterResource(R.drawable.onelauncher_settings),
-                                contentDescription = "Instance settings",
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
+
                     }
                 }
             }
