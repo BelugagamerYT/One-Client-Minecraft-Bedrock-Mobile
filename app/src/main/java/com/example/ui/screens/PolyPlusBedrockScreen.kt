@@ -352,6 +352,7 @@ private fun HomeNavLink(
     pageElevated: Color,
     borderColor: Color,
     primaryText: Color,
+    secondaryText: Color,
     poppins: FontFamily,
     onClick: () -> Unit
 ) {
@@ -387,7 +388,6 @@ private fun RecentInstanceCard(
     borderColor: Color,
     accent: Color,
     primaryText: Color,
-    secondaryText: Color,
     poppins: FontFamily,
     progress: Float,
     width: androidx.compose.ui.unit.Dp
@@ -395,7 +395,7 @@ private fun RecentInstanceCard(
     val shape = RoundedCornerShape(12.dp)
     Box(
         modifier = Modifier
-            .width(width.coerceIn(300.dp, 480.dp))
+            .width(width.coerceIn(160.dp, 480.dp))
             .height(208.dp)
             .graphicsLayer {
                 alpha = progress
