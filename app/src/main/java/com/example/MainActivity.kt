@@ -39,7 +39,6 @@ import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CropSquare
 import androidx.compose.material.icons.rounded.Explore
@@ -47,7 +46,6 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -91,13 +89,11 @@ import com.example.ui.components.InAppOneConfigModal
 import com.example.ui.components.LaunchAnimationOverlay
 import com.example.ui.components.MinecraftNametag
 import com.example.ui.components.OneClientLogoMark
-import com.example.ui.screens.ClustersScreen
 import com.example.ui.screens.LaunchScreen
 import com.example.ui.screens.ModsScreen
 import com.example.ui.screens.OverlayScreen
 import com.example.ui.screens.OneLauncherHomeScreen
 import com.example.ui.screens.SettingsScreen
-import com.example.ui.screens.WindowsLaunchDock
 import com.example.ui.theme.CoralError
 import com.example.ui.theme.EmeraldActive
 import com.example.ui.theme.IceWhite
@@ -278,14 +274,12 @@ private fun OneClientLauncherApp(
     }
 
     BackHandler(
-        enabled = state.showWelcomeTour ||
-            state.activeLaunchAnimation != null ||
+        enabled = state.activeLaunchAnimation != null ||
             state.isHudEditorOpen ||
             state.isInAppMenuOpen ||
             state.selectedTab != LauncherTab.HOME
     ) {
         when {
-            state.showWelcomeTour -> viewModel.completeWelcomeTour()
             state.activeLaunchAnimation != null -> viewModel.cancelLaunchSequence()
             state.isHudEditorOpen -> viewModel.setHudEditorOpen(false)
             state.isInAppMenuOpen -> viewModel.setInAppMenuOpen(false)
@@ -323,16 +317,6 @@ private fun OneClientLauncherApp(
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 snackbarHost = { SnackbarHost(snackbarHostState) },
-                bottomBar = {
-                    if (state.selectedTab != LauncherTab.HOME) {
-                        WindowsLaunchDock(
-                            state = state,
-                            onLaunchNormalGame = { triggerLaunch(LaunchTarget.NORMAL) },
-                            onLaunchSingleplayer = { triggerLaunch(LaunchTarget.SINGLEPLAYER) },
-                            onLaunchMultiplayer = { triggerLaunch(LaunchTarget.MULTIPLAYER) },
-                        )
-                    }
-                },
             ) { innerPadding ->
                 val outerPad = if (compactFrame) 12.dp else 0.dp
                 Surface(
@@ -346,34 +330,13 @@ private fun OneClientLauncherApp(
                 ) {
                     Column(modifier = Modifier.fillMaxSize()) {
                         if (state.selectedTab != LauncherTab.HOME) {
-                            // Authentic Windows Desktop Launcher Title Bar
-                            WindowsTitleBar(
-                                state = state,
-                                onNametagClick = { viewModel.selectTab(LauncherTab.HUD) },
-                                onMinimize = {
-                                    viewModel.setInAppPreviewEnabled(!state.isInAppPreviewEnabled)
-                                },
-                                onToggleMaximize = { compactFrame = !compactFrame },
-                                onClose = {
-                                    if (state.isInAppMenuOpen) viewModel.setInAppMenuOpen(false)
-                                    else viewModel.selectTab(LauncherTab.HOME)
-                                },
+                            LauncherTopNavigation(
+                                selectedTab = state.selectedTab,
+                                onSelectTab = viewModel::selectTab,
                             )
                         }
 
                         Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                            if (state.selectedTab != LauncherTab.HOME) {
-                                // Exact OneLauncher Desktop Left Sidebar
-                                WindowsLeftSidebar(
-                                    state = state,
-                                    selectedTab = state.selectedTab,
-                                    onSelectTab = viewModel::selectTab,
-                                    onOpenHud = { viewModel.selectTab(LauncherTab.HUD) },
-                                    onOpenRShift = {
-                                        viewModel.setInAppMenuOpen(true)
-                                    },
-                                )
-                            }
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
@@ -385,17 +348,18 @@ private fun OneClientLauncherApp(
                                         bedrockVersion = state.bedrockStatus.versionName,
                                         installed = state.bedrockStatus.isInstalled,
                                         onPlay = { triggerLaunch(LaunchTarget.NORMAL) },
+                                        onOpenHome = { viewModel.selectTab(LauncherTab.HOME) },
                                         onOpenMods = { viewModel.selectTab(LauncherTab.BROWSER) },
                                         onOpenSettings = { viewModel.selectTab(LauncherTab.SETTINGS) },
                                     )
-                                    LauncherTab.CLUSTERS -> ClustersScreen(
+                                    LauncherTab.CLUSTERS -> ModsScreen(
                                         state = state,
-                                        onActivateCluster = viewModel::applyProfile,
-                                        onLaunchCluster = viewModel::launchCluster,
-                                        onOpenBrowser = { viewModel.selectTab(LauncherTab.BROWSER) },
-                                        onJoinServer = { server ->
-                                            viewModel.joinOfficialServer(server.name, server.host, server.port)
-                                        },
+                                        onSearchChange = viewModel::updateSearchQuery,
+                                        onSelectCategory = viewModel::selectModCategory,
+                                        onToggleMod = viewModel::toggleMod,
+                                        onSelectProfile = viewModel::applyProfile,
+                                        onCrosshairStyleChange = viewModel::setCrosshairStyle,
+                                        onCrosshairSizeChange = viewModel::setCrosshairSize,
                                     )
                                     LauncherTab.BROWSER -> ModsScreen(
                                         state = state,
