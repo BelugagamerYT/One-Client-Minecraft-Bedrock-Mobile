@@ -18,10 +18,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # "tools" is a retired Android SDK package. Install only platform-tools
-      # here; install the exact platform, build-tools, NDK and CMake below.
+      # The retired "tools" SDK package must not be requested.
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
           accept-android-sdk-licenses: true
