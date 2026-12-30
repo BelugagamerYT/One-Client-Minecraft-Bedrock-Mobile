@@ -736,23 +736,55 @@ private fun LauncherTopNavigation(
         Triple("Mods", LauncherTab.BROWSER, selectedTab == LauncherTab.BROWSER || selectedTab == LauncherTab.CLUSTERS),
         Triple("Settings", LauncherTab.SETTINGS, selectedTab == LauncherTab.SETTINGS),
     )
-    Row(
-        modifier = Modifier.fillMaxWidth().background(Color(0xFF11171C)).padding(horizontal = 16.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.End,
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Color(0xF511171C),
+        border = BorderStroke(1.dp, Color(0x1AFFFFFF)),
     ) {
-        items.forEach { item ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OneClientLogoMark(size = 30.dp)
+            Spacer(Modifier.width(10.dp))
             Text(
-                text = item.first,
-                color = if (item.third) Color(0xFFD5DBFF) else Color(0xFF9299A6),
-                fontWeight = if (item.third) FontWeight.SemiBold else FontWeight.Normal,
-                modifier = Modifier.clip(RoundedCornerShape(9.dp))
-                    .background(if (item.third) Color(0x222B4BFF) else Color.Transparent)
-                    .clickable { onSelectTab(item.second) }
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-                    .testTag("top_nav_" + item.first.lowercase()),
+                text = "OneClient",
+                color = Color(0xFFD5DBFF),
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
             )
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.weight(1f))
+            items.forEach { item ->
+                val active = item.third
+                Box(
+                    modifier = Modifier
+                        .padding(start = 5.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (active) Color(0x222B4BFF) else Color.Transparent)
+                        .then(
+                            if (active) Modifier.border(
+                                1.dp,
+                                Color(0x552B4BFF),
+                                RoundedCornerShape(10.dp),
+                            ) else Modifier
+                        )
+                        .clickable { onSelectTab(item.second) }
+                        .padding(horizontal = 15.dp, vertical = 10.dp)
+                        .testTag("top_nav_" + item.first.lowercase()),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = item.first,
+                        color = if (active) Color(0xFFD5DBFF) else Color(0xFF9299A6),
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }
