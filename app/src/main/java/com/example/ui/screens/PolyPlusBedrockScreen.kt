@@ -60,17 +60,19 @@ fun OneLauncherHomeScreen(
 ) {
     val context = LocalContext.current
     val backgroundArt = remember(context) { OneLauncherAssets.background(context) }
+    val accountAvatar = remember(context) { OneLauncherAssets.avatar(context) }
     val poppins = remember(context) { OneLauncherAssets.poppins(context) }
     val page = Color(0xFF11171C)
-    val pageElevated = Color(0xFF171F24)
+    val pageElevated = Color(0xFF151C22)
     val card = Color(0xFF1A2229)
-    val component = Color(0xFF1E262B)
-    val borderColor = Color(0x2EFFFFFF)
+    val borderColor = Color(0x1AFFFFFF)
     val primaryText = Color(0xFFD5DBFF)
     val secondaryText = Color(0xFF757883)
     val accent = Color(0xFF2B4BFF)
     val version = bedrockVersion?.takeIf { it.isNotBlank() } ?: "Bedrock Edition"
-    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+    val configuration = LocalConfiguration.current
+    val compact = configuration.screenWidthDp < 600
+    val recentCardWidth = (configuration.screenWidthDp.dp - (if (compact) 48.dp else 96.dp) - 96.dp - 24.dp).coerceIn(160.dp, 480.dp)
     var selectedNav by remember { mutableStateOf("Home") }
     var notice by remember { mutableStateOf<String?>(null) }
 
@@ -78,6 +80,11 @@ fun OneLauncherHomeScreen(
         targetValue = 1f,
         animationSpec = tween(440, easing = CubicBezierEasing(0.215f, 0.61f, 0.355f, 1f)),
         label = "oneLauncherHomeIntro"
+    )
+    val navIntro by animateFloatAsState(
+        targetValue = 1f,
+        animationSpec = tween(460, easing = CubicBezierEasing(0.215f, 0.61f, 0.355f, 1f)),
+        label = "oneLauncherNavbarIntro"
     )
     val cardsIntro by animateFloatAsState(
         targetValue = 1f,
@@ -127,6 +134,10 @@ fun OneLauncherHomeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(80.dp)
+                    .graphicsLayer {
+                        translationY = (1f - navIntro) * -80.dp.toPx()
+                        alpha = navIntro
+                    }
                     .padding(horizontal = if (compact) 16.dp else 40.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -170,21 +181,37 @@ fun OneLauncherHomeScreen(
                     }
                 }
                 Spacer(Modifier.width(if (compact) 4.dp else 16.dp))
-                // The official desktop right-side controls are account/social/notifications.
-                // Only the settings destination is wired in this Bedrock launcher at present.
                 IconButton(
-                    onClick = onOpenSettings,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(Color(0x1AFFFFFF))
-                        .border(1.dp, borderColor, CircleShape)
+                    onClick = { notice = "OneLauncher Social is shown in the official navbar. Bedrock social and party services are not connected yet." },
+                    modifier = Modifier.size(36.dp)
                 ) {
-                    Image(
-                        painter = painterResource(R.drawable.onelauncher_settings),
-                        contentDescription = "Settings",
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Image(painter = painterResource(R.drawable.onelauncher_social), contentDescription = "Social", modifier = Modifier.size(20.dp))
+                }
+                IconButton(
+                    onClick = { notice = "Notifications will be connected when the Android notification center is ported." },
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Image(painter = painterResource(R.drawable.onelauncher_bell), contentDescription = "Notifications", modifier = Modifier.size(20.dp))
+                }
+                Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                    if (accountAvatar != null) {
+                        Image(
+                            bitmap = accountAvatar,
+                            contentDescription = "Account avatar",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(28.dp).clip(CircleShape)
+                        )
+                    } else {
+                        Image(painter = painterResource(R.drawable.onelauncher_logo_mark), contentDescription = "Account", modifier = Modifier.size(28.dp))
+                    }
+                    Box(
+                        Modifier.align(Alignment.BottomEnd).size(16.dp).clip(RoundedCornerShape(6.dp))
+                            .background(pageElevated).border(1.dp, borderColor, RoundedCornerShape(6.dp))
+                            .clickable(onClick = onOpenSettings),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(painter = painterResource(R.drawable.onelauncher_settings), contentDescription = "Account settings", modifier = Modifier.size(11.dp))
+                    }
                 }
             }
 
@@ -206,7 +233,7 @@ fun OneLauncherHomeScreen(
                     horizontalAlignment = Alignment.Start
                 ) {
                     Text(
-                        text = "OneClient",
+                        text = version,
                         color = Color(0xFFD5DBFF),
                         fontFamily = poppins,
                         fontSize = if (compact) 42.sp else 56.sp,
@@ -216,7 +243,7 @@ fun OneLauncherHomeScreen(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "Minecraft Bedrock · $version",
+                        text = "OneClient · Minecraft Bedrock",
                         color = Color(0xFFD5DBFF).copy(alpha = 0.78f),
                         fontFamily = poppins,
                         fontSize = 16.sp,
@@ -277,25 +304,21 @@ fun OneLauncherHomeScreen(
                 verticalAlignment = Alignment.Top
             ) {
                 RecentInstanceCard(
-                    title = "Minecraft Bedrock",
-                    subtitle = version,
+                    title = "OneClient",
                     image = backgroundArt,
                     active = true,
-                    page = page,
                     card = card,
                     borderColor = borderColor,
                     accent = accent,
                     primaryText = primaryText,
-                    secondaryText = secondaryText,
                     poppins = poppins,
                     progress = cardsIntro,
-                    width = if (compact) 300.dp else 420.dp
+                    width = recentCardWidth
                 )
                 OtherVersionsTile(
                     pageElevated = pageElevated,
                     borderColor = borderColor,
                     primaryText = primaryText,
-                    poppins = poppins,
                     onClick = onOpenVersions,
                     progress = cardsIntro
                 )
@@ -329,7 +352,6 @@ private fun HomeNavLink(
     pageElevated: Color,
     borderColor: Color,
     primaryText: Color,
-    secondaryText: Color,
     poppins: FontFamily,
     onClick: () -> Unit
 ) {
@@ -339,7 +361,7 @@ private fun HomeNavLink(
             .padding(horizontal = 2.dp)
             .height(36.dp)
             .clip(shape)
-            .background(if (selected) Color.White.copy(alpha = 0.075f) else Color.Transparent)
+            .background(if (selected) Color(0x0CFFFFFF) else Color.Transparent)
             .then(if (selected) Modifier.border(1.dp, borderColor, shape) else Modifier)
             .clickable(onClick = onClick)
             .padding(horizontal = if (compact) 10.dp else 17.dp),
@@ -359,10 +381,8 @@ private fun HomeNavLink(
 @Composable
 private fun RecentInstanceCard(
     title: String,
-    subtitle: String,
     image: ImageBitmap?,
     active: Boolean,
-    page: Color,
     card: Color,
     borderColor: Color,
     accent: Color,
@@ -408,24 +428,14 @@ private fun RecentInstanceCard(
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1
             )
-            Text(
-                subtitle,
-                color = Color.White.copy(alpha = 0.78f),
-                fontFamily = poppins,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1
-            )
         }
     }
 }
 
 @Composable
 private fun OtherVersionsTile(
-    pageElevated: Color,
     borderColor: Color,
     primaryText: Color,
-    poppins: FontFamily,
     onClick: () -> Unit,
     progress: Float
 ) {
@@ -452,7 +462,7 @@ private fun OtherVersionsTile(
                         color = primaryText,
                         topLeft = Offset(column * (cell + gap), row * (cell + gap)),
                         size = Size(cell, cell),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx())
+                        cornerRadius = CornerRadius(1.5.dp.toPx())
                     )
                 }
             }
