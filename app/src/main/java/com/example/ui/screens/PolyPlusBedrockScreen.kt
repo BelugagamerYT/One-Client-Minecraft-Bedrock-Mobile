@@ -1,6 +1,9 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,30 +12,50 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.ViewList
-import androidx.compose.material3.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ContentScale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.ui.res.painterResource
+import com.example.R
 
 /**
- * Android adaptation of the official OneLauncher home composition.
- * Layout references: app_navbar.rs, view/app/home/index.rs,
- * active_cluster_panel.rs and recents_row.rs in Polyfrost/OneLauncher.
- * Desktop Freya widgets and Java Edition services require native Android/Bedrock ports.
+ * Android implementation of the OneLauncher Home composition, following the upstream
+ * AppNavbar, ActiveClusterPanel, Home::home_page and RecentsRow geometry and styling.
+ * Original Caves & Cliffs art and Poppins typefaces are loaded from bundled upstream assets.
+ *
+ * Android/Bedrock-specific account, social, cosmetics and cluster services remain separate
+ * integrations; this screen does not pretend desktop Freya or Java Edition services run here.
  */
 @Composable
 fun OneLauncherHomeScreen(
@@ -41,164 +64,406 @@ fun OneLauncherHomeScreen(
     onPlay: () -> Unit,
     onOpenVersions: () -> Unit,
     onOpenMods: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
 ) {
-    var selected by remember { mutableStateOf("Home") }
+    val context = LocalContext.current
+    val backgroundArt = remember(context) { OneLauncherAssets.background(context) }
+    val poppins = remember(context) { OneLauncherAssets.poppins(context) }
     val page = Color(0xFF11171C)
-    val elevated = Color(0xFF171F24)
+    val pageElevated = Color(0xFF171F24)
     val card = Color(0xFF1A2229)
     val component = Color(0xFF1E262B)
-    val line = Color(0x2EFFFFFF)
-    val fg = Color(0xFFD5DBFF)
-    val muted = Color(0xFF9299A8)
+    val borderColor = Color(0x2EFFFFFF)
+    val primaryText = Color(0xFFD5DBFF)
+    val secondaryText = Color(0xFF757883)
     val accent = Color(0xFF2B4BFF)
-    val version = bedrockVersion ?: if (installed) "Bedrock Edition" else "Not installed"
+    val version = bedrockVersion?.takeIf { it.isNotBlank() } ?: "Bedrock Edition"
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+    var selectedNav by remember { mutableStateOf("Home") }
+    var notice by remember { mutableStateOf<String?>(null) }
 
-    Column(Modifier.fillMaxSize().background(page)) {
-        // OneLauncher's navbar: wordmark, Home / Versions / Browse, account control.
-        Row(
-            Modifier.fillMaxWidth().height(64.dp).background(page.copy(alpha = .96f)).padding(horizontal = 18.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("ONECLIENT", color = fg, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
-            Spacer(Modifier.width(16.dp))
+    val intro by animateFloatAsState(
+        targetValue = 1f,
+        animationSpec = tween(440, easing = CubicBezierEasing(0.215f, 0.61f, 0.355f, 1f)),
+        label = "oneLauncherHomeIntro"
+    )
+    val cardsIntro by animateFloatAsState(
+        targetValue = 1f,
+        animationSpec = tween(460, delayMillis = 80, easing = CubicBezierEasing(0.215f, 0.61f, 0.355f, 1f)),
+        label = "oneLauncherRecentCardsIntro"
+    )
+
+    Box(Modifier.fillMaxSize().background(page)) {
+        if (backgroundArt != null) {
+            Image(
+                bitmap = backgroundArt,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = 1.10f
+                    scaleY = 1.10f
+                }
+            )
+        }
+        // Upstream home art is full-window artwork with a dark radial vignette and a
+        // page-colour fade below the active cluster and recent-instance cards.
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color(0x2211171C),
+                        0.34f to Color(0x3311171C),
+                        0.60f to Color(0x9911171C),
+                        0.82f to Color(0xF211171C),
+                        1.0f to page
+                    )
+                )
+            )
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.radialGradient(
+                    colors = listOf(Color.Transparent, Color(0x4411171C)),
+                    radius = 1150f
+                )
+            )
+        )
+
+        Column(Modifier.fillMaxSize()) {
+            // AppNavbar: 80dp height, compact Polyfrost mark, centered route links and account controls.
             Row(
-                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(80.dp)
+                    .padding(horizontal = if (compact) 16.dp else 40.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                HomeNavLink("Home", selected == "Home", elevated, line, fg, muted) { selected = "Home" }
-                HomeNavLink("Versions", selected == "Versions", elevated, line, fg, muted) {
-                    selected = "Versions"; onOpenVersions()
-                }
-                HomeNavLink("Browse", selected == "Browse", elevated, line, fg, muted) {
-                    selected = "Browse"; onOpenMods()
-                }
-            }
-            IconButton(
-                onClick = onOpenSettings,
-                modifier = Modifier.size(38.dp).clip(CircleShape).background(component).border(1.dp, line, CircleShape)
-            ) {
-                Icon(Icons.Rounded.Person, "Account and settings", tint = fg)
-            }
-        }
-
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            // Active-instance hero, following ActiveClusterPanel's title / subtitle / launch hierarchy.
-            Box(
-                Modifier.fillMaxWidth().heightIn(min = 340.dp, max = 430.dp).padding(horizontal = 10.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xFF263B4B), Color(0xFF1A2B36), Color(0xFF111B22), page)))
-                    .border(1.dp, line, RoundedCornerShape(12.dp))
-            ) {
-                Box(
-                    Modifier.fillMaxWidth().height(210.dp).align(Alignment.TopCenter)
-                        .background(Brush.radialGradient(listOf(Color(0x553D6B83), Color.Transparent), radius = 620f))
+                Image(
+                    painter = painterResource(R.drawable.onelauncher_logo_mark),
+                    contentDescription = "OneLauncher",
+                    modifier = Modifier.size(32.dp)
                 )
-                Column(
-                    Modifier.align(Alignment.CenterStart).fillMaxWidth().padding(horizontal = 26.dp, vertical = 24.dp),
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    Text("MINECRAFT BEDROCK", color = Color(0xFFB5C5D2), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp)
-                    Spacer(Modifier.height(10.dp))
-                    Text("OneClient", color = Color.White, fontSize = 42.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Spacer(Modifier.height(5.dp))
-                    Text(version, color = Color(0xFFB7C4CF), fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.height(22.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = onPlay, enabled = installed, shape = RoundedCornerShape(9.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White,
-                                disabledContainerColor = Color(0xFF303944), disabledContentColor = muted),
-                            contentPadding = PaddingValues(horizontal = 25.dp, vertical = 13.dp)
-                        ) {
-                            Icon(Icons.Rounded.PlayArrow, null, Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Play", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        OutlinedButton(
-                            onClick = onOpenSettings, shape = RoundedCornerShape(9.dp),
-                            border = BorderStroke(1.dp, Color(0x66D5DBFF)),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 13.dp)
-                        ) {
-                            Icon(Icons.Rounded.Settings, "Settings", tint = fg, modifier = Modifier.size(18.dp))
-                        }
-                    }
+                if (!compact) {
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        "OneClient",
+                        color = primaryText,
+                        fontFamily = poppins,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
-                Surface(
-                    Modifier.align(Alignment.BottomStart).padding(start = 22.dp, bottom = 18.dp),
-                    color = Color(0x3311171C), shape = RoundedCornerShape(6.dp),
-                    border = BorderStroke(1.dp, Color(0x26FFFFFF))
-                ) {
-                    Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(7.dp).clip(CircleShape).background(if (installed) Color(0xFF4CC38A) else Color(0xFFDBA44B)))
-                        Spacer(Modifier.width(7.dp))
-                        Text(if (installed) "Ready to launch" else "Minecraft not detected", color = Color(0xFFC5D0D8), fontSize = 10.sp)
-                    }
-                }
-            }
-
-            // OneLauncher's recent-instance card row, adapted to the Bedrock installation.
-            Column(Modifier.fillMaxWidth().padding(top = 23.dp, bottom = 26.dp)) {
+                Spacer(Modifier.width(if (compact) 10.dp else 24.dp))
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 22.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = if (compact) Arrangement.Start else Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Recent instances", color = fg, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = onOpenVersions, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                        Text("View all", color = Color(0xFF9EACFF), fontSize = 12.sp)
-                        Icon(Icons.Rounded.ChevronRight, null, tint = Color(0xFF9EACFF), modifier = Modifier.size(16.dp))
+                    HomeNavLink("Home", selectedNav == "Home", compact, pageElevated, borderColor, primaryText, secondaryText, poppins) {
+                        selectedNav = "Home"
+                    }
+                    HomeNavLink("Versions", selectedNav == "Versions", compact, pageElevated, borderColor, primaryText, secondaryText, poppins) {
+                        selectedNav = "Versions"
+                        onOpenVersions()
+                    }
+                    HomeNavLink("Browse", selectedNav == "Browse", compact, pageElevated, borderColor, primaryText, secondaryText, poppins) {
+                        selectedNav = "Browse"
+                        onOpenMods()
+                    }
+                    HomeNavLink("Wardrobe", selectedNav == "Wardrobe", compact, pageElevated, borderColor, primaryText, secondaryText, poppins) {
+                        selectedNav = "Wardrobe"
+                        notice = "The official Wardrobe screen is part of OneLauncher. Its Bedrock cosmetics integration has not been ported yet."
                     }
                 }
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 22.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                Spacer(Modifier.width(if (compact) 4.dp else 16.dp))
+                // The official desktop right-side controls are account/social/notifications.
+                // Only the settings destination is wired in this Bedrock launcher at present.
+                IconButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x1AFFFFFF))
+                        .border(1.dp, borderColor, CircleShape)
                 ) {
-                    Column(
-                        Modifier.width(270.dp).height(148.dp).clip(RoundedCornerShape(12.dp))
-                            .background(Brush.verticalGradient(listOf(Color(0xFF293D4B), card)))
-                            .border(1.dp, line, RoundedCornerShape(12.dp)).clickable(onClick = onPlay).padding(14.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
+                    Image(
+                        painter = painterResource(R.drawable.onelauncher_settings),
+                        contentDescription = "Settings",
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            // ActiveClusterPanel: centered vertically in the flexible home area.
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = if (compact) 24.dp else 48.dp)
+                    .graphicsLayer {
+                        translationX = (1f - intro) * -48.dp.toPx()
+                        alpha = intro
+                    },
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Text(
+                        text = "OneClient",
+                        color = Color(0xFFD5DBFF),
+                        fontFamily = poppins,
+                        fontSize = if (compact) 42.sp else 56.sp,
+                        lineHeight = if (compact) 48.sp else 61.6.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "Minecraft Bedrock · $version",
+                        color = Color(0xFFD5DBFF).copy(alpha = 0.78f),
+                        fontFamily = poppins,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                    Row(
+                        modifier = Modifier.padding(top = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Surface(color = accent.copy(alpha = .18f), shape = RoundedCornerShape(5.dp)) {
-                            Text("ACTIVE", color = Color(0xFFB8C4FF), fontSize = 9.sp, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
+                        Button(
+                            onClick = onPlay,
+                            enabled = installed,
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = accent,
+                                contentColor = Color.White,
+                                disabledContainerColor = Color(0xFF303944),
+                                disabledContentColor = secondaryText
+                            ),
+                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
+                            modifier = Modifier.height(40.dp)
+                        ) {
+                            Text(
+                                text = "Play",
+                                color = Color.White,
+                                fontFamily = poppins,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Medium
+                            )
                         }
-                        Column {
-                            Text("Minecraft Bedrock", color = fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.height(3.dp))
-                            Text(version, color = muted, fontSize = 11.sp)
+                        IconButton(
+                            onClick = onOpenSettings,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0x18FFFFFF))
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.onelauncher_settings),
+                                contentDescription = "Instance settings",
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
-                    }
-                    Column(
-                        Modifier.width(150.dp).height(148.dp).clip(RoundedCornerShape(12.dp)).background(elevated)
-                            .border(1.dp, line, RoundedCornerShape(12.dp)).clickable(onClick = onOpenVersions).padding(14.dp),
-                        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(Icons.Rounded.CloudDownload, null, tint = muted, modifier = Modifier.size(25.dp))
-                        Spacer(Modifier.height(9.dp))
-                        Text("Browse", color = fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Versions", color = muted, fontSize = 11.sp)
                     }
                 }
             }
+
+            // RecentsRow: 208dp cards, 24dp gap, 300dp minimum card width and 96dp More tile.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(208.dp)
+                    .padding(start = if (compact) 24.dp else 48.dp, end = if (compact) 24.dp else 48.dp, bottom = 0.dp)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                RecentInstanceCard(
+                    title = "Minecraft Bedrock",
+                    subtitle = version,
+                    image = backgroundArt,
+                    active = true,
+                    page = page,
+                    card = card,
+                    borderColor = borderColor,
+                    accent = accent,
+                    primaryText = primaryText,
+                    secondaryText = secondaryText,
+                    poppins = poppins,
+                    progress = cardsIntro,
+                    width = if (compact) 300.dp else 420.dp
+                )
+                OtherVersionsTile(
+                    pageElevated = pageElevated,
+                    borderColor = borderColor,
+                    primaryText = primaryText,
+                    poppins = poppins,
+                    onClick = onOpenVersions,
+                    progress = cardsIntro
+                )
+            }
+            Spacer(Modifier.height(if (compact) 20.dp else 32.dp))
         }
+    }
+
+    if (notice != null) {
+        AlertDialog(
+            onDismissRequest = { notice = null },
+            containerColor = pageElevated,
+            titleContentColor = primaryText,
+            textContentColor = secondaryText,
+            title = { Text("OneLauncher", fontFamily = poppins, fontWeight = FontWeight.SemiBold) },
+            text = { Text(notice!!, fontFamily = poppins) },
+            confirmButton = {
+                TextButton(onClick = { notice = null }) {
+                    Text("OK", color = primaryText, fontFamily = poppins)
+                }
+            }
+        )
     }
 }
 
 @Composable
 private fun HomeNavLink(
-    label: String, selected: Boolean, elevated: Color, line: Color, fg: Color, muted: Color, onClick: () -> Unit
+    label: String,
+    selected: Boolean,
+    compact: Boolean,
+    pageElevated: Color,
+    borderColor: Color,
+    primaryText: Color,
+    secondaryText: Color,
+    poppins: FontFamily,
+    onClick: () -> Unit
 ) {
+    val shape = RoundedCornerShape(10.dp)
     Box(
-        Modifier.clip(RoundedCornerShape(9.dp)).background(if (selected) elevated else Color.Transparent)
-            .then(if (selected) Modifier.border(1.dp, line, RoundedCornerShape(9.dp)) else Modifier)
-            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 9.dp),
+        modifier = Modifier
+            .padding(horizontal = 2.dp)
+            .height(36.dp)
+            .clip(shape)
+            .background(if (selected) Color.White.copy(alpha = 0.075f) else Color.Transparent)
+            .then(if (selected) Modifier.border(1.dp, borderColor, shape) else Modifier)
+            .clickable(onClick = onClick)
+            .padding(horizontal = if (compact) 10.dp else 17.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = if (selected) fg else muted, fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal)
+        Text(
+            text = label,
+            color = if (selected) primaryText else if (compact) primaryText.copy(alpha = 0.72f) else secondaryText,
+            fontFamily = poppins,
+            fontSize = if (compact) 13.sp else 16.sp,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun RecentInstanceCard(
+    title: String,
+    subtitle: String,
+    image: ImageBitmap?,
+    active: Boolean,
+    page: Color,
+    card: Color,
+    borderColor: Color,
+    accent: Color,
+    primaryText: Color,
+    secondaryText: Color,
+    poppins: FontFamily,
+    progress: Float,
+    width: androidx.compose.ui.unit.Dp
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier = Modifier
+            .width(width.coerceIn(300.dp, 480.dp))
+            .height(208.dp)
+            .graphicsLayer {
+                alpha = progress
+                translationY = (1f - progress) * 48.dp.toPx()
+            }
+            .clip(shape)
+            .background(card)
+            .border(if (active) 2.dp else 1.dp, if (active) accent else borderColor, shape)
+    ) {
+        if (image != null) {
+            Image(bitmap = image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    listOf(Color.Transparent, Color(0x66111115), Color(0xD9111115)),
+                    startY = 30f,
+                    endY = 720f
+                )
+            )
+        )
+        Column(
+            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp)
+        ) {
+            Text(
+                title,
+                color = Color.White,
+                fontFamily = poppins,
+                fontSize = 32.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+            Text(
+                subtitle,
+                color = Color.White.copy(alpha = 0.78f),
+                fontFamily = poppins,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun OtherVersionsTile(
+    pageElevated: Color,
+    borderColor: Color,
+    primaryText: Color,
+    poppins: FontFamily,
+    onClick: () -> Unit,
+    progress: Float
+) {
+    Box(
+        modifier = Modifier
+            .width(96.dp)
+            .height(208.dp)
+            .graphicsLayer {
+                alpha = progress
+                translationY = (1f - progress) * 48.dp.toPx()
+            }
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0x1AFFFFFF))
+            .border(1.dp, borderColor, RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(Modifier.size(50.dp)) {
+            val cell = 9.dp.toPx()
+            val gap = 7.dp.toPx()
+            for (row in 0..2) {
+                for (column in 0..2) {
+                    drawRoundRect(
+                        color = primaryText,
+                        topLeft = Offset(column * (cell + gap), row * (cell + gap)),
+                        size = Size(cell, cell),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx())
+                    )
+                }
+            }
+        }
     }
 }
