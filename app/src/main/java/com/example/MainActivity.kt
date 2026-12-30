@@ -389,6 +389,8 @@ private fun OneClientLauncherApp(
                                         onOpenVersions = { viewModel.selectTab(LauncherTab.CLUSTERS) },
                                         onOpenMods = { viewModel.selectTab(LauncherTab.BROWSER) },
                                         onOpenSettings = { viewModel.selectTab(LauncherTab.SETTINGS) },
+                                        onOpenSocial = { viewModel.selectTab(LauncherTab.CLUSTERS) },
+                                        onOpenNotifications = { viewModel.selectTab(LauncherTab.SETTINGS) },
                                     )
                                     LauncherTab.CLUSTERS -> ClustersScreen(
                                         state = state,
