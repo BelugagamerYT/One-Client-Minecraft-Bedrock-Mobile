@@ -53,6 +53,7 @@ fun OneLauncherHomeScreen(
     bedrockVersion: String?,
     installed: Boolean,
     onPlay: () -> Unit,
+    onOpenHome: () -> Unit,
     onOpenMods: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -158,7 +159,7 @@ fun OneLauncherHomeScreen(
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.weight(1f))
-                HomeNavLink("Home", true, compact, borderColor, primaryText, secondaryText, poppins) {}
+                HomeNavLink("Home", true, compact, borderColor, primaryText, secondaryText, poppins, onOpenHome)
                 HomeNavLink("Mods", false, compact, borderColor, primaryText, secondaryText, poppins, onOpenMods)
                 HomeNavLink("Settings", false, compact, borderColor, primaryText, secondaryText, poppins, onOpenSettings)
             }
@@ -189,15 +190,7 @@ fun OneLauncherHomeScreen(
                         fontWeight = FontWeight.Bold,
                         maxLines = 1
                     )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "OneClient · Minecraft Bedrock",
-                        color = Color(0xFFD5DBFF).copy(alpha = 0.78f),
-                        fontFamily = poppins,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
-                    )
+                    Spacer(Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.padding(top = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
