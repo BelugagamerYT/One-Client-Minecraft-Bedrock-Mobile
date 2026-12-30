@@ -81,6 +81,7 @@ import com.example.data.DisplayModeHelper
 import com.example.data.LaunchTarget
 import com.example.data.LauncherTab
 import com.example.data.ModCatalog
+import com.example.data.NativeModUpdater
 import com.example.overlay.OverlayStateBus
 import com.example.ui.LauncherEvent
 import com.example.ui.LauncherUiState
@@ -105,6 +106,8 @@ import com.example.ui.theme.MidnightBg
 import com.example.ui.theme.NavyOutline
 import com.example.ui.theme.OneClientTheme
 import com.example.ui.theme.VoidBlack
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
 
@@ -234,6 +237,12 @@ private fun OneClientLauncherApp(
         onDispose {
             OverlayStateBus.setLauncherForeground(false)
             lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            NativeModUpdater.downloadLatest(context.applicationContext)
         }
     }
 
