@@ -316,7 +316,6 @@ fun OneLauncherHomeScreen(
                     width = recentCardWidth
                 )
                 OtherVersionsTile(
-                    pageElevated = pageElevated,
                     borderColor = borderColor,
                     primaryText = primaryText,
                     onClick = onOpenVersions,
