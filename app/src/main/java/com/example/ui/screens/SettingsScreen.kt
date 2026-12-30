@@ -66,7 +66,6 @@ fun SettingsScreen(
     onRefreshStatus: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onOpenPlayStore: () -> Unit,
-    onReplayTour: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -440,52 +439,7 @@ fun SettingsScreen(
             }
         }
 
-        // Transparency & Policy Note + Replay Tour
-        item {
-            OneClientCard(modifier = Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Icon(
-                        imageVector = Icons.Rounded.Shield,
-                        contentDescription = null,
-                        tint = EmeraldActive,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Client Only — Not a Fake Copy of Minecraft",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = IceWhite,
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "This launcher is a companion client only. It launches the official Minecraft Bedrock app (com.mojang.minecraftpe) installed on your device and renders non-intrusive Android overlay HUDs. It is not a copy or modified version of Minecraft, and does not patch binaries or game memory.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Box(
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.primaryContainer)
-                                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
-                                .clickable(onClick = onReplayTour)
-                                .padding(horizontal = 14.dp)
-                                .testTag("replay_tour_button"),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "REPLAY QUICK TOUR",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    }
-                }
-            }
-        }
+
     }
 }
 
