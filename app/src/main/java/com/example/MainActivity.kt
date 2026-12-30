@@ -724,3 +724,35 @@ private fun tabIcon(tab: LauncherTab, selected: Boolean) = when (tab) {
     LauncherTab.HUD -> if (selected) Icons.Rounded.Layers else Icons.Outlined.Layers
     LauncherTab.SETTINGS -> if (selected) Icons.Rounded.Settings else Icons.Outlined.Settings
 }
+
+
+@Composable
+private fun LauncherTopNavigation(
+    selectedTab: LauncherTab,
+    onSelectTab: (LauncherTab) -> Unit,
+) {
+    val items = listOf(
+        Triple("Home", LauncherTab.HOME, selectedTab == LauncherTab.HOME),
+        Triple("Mods", LauncherTab.BROWSER, selectedTab == LauncherTab.BROWSER || selectedTab == LauncherTab.CLUSTERS),
+        Triple("Settings", LauncherTab.SETTINGS, selectedTab == LauncherTab.SETTINGS),
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth().background(Color(0xFF11171C)).padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items.forEach { item ->
+            Text(
+                text = item.first,
+                color = if (item.third) Color(0xFFD5DBFF) else Color(0xFF9299A6),
+                fontWeight = if (item.third) FontWeight.SemiBold else FontWeight.Normal,
+                modifier = Modifier.clip(RoundedCornerShape(9.dp))
+                    .background(if (item.third) Color(0x222B4BFF) else Color.Transparent)
+                    .clickable { onSelectTab(item.second) }
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .testTag("top_nav_" + item.first.lowercase()),
+            )
+            Spacer(Modifier.width(4.dp))
+        }
+    }
+}
