@@ -1,0 +1,58 @@
+name: Build ONE CLIENT LeviLauncher native mod
+
+on:
+  push:
+    branches:
+      - integration/levilauncher-native-runtime
+    paths:
+      - "native-mod/**"
+      - ".github/workflows/build-native-mod.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: true
+
+      - name: Install Android NDK and CMake
+        run: sdkmanager --install "ndk;28.2.13676358" "cmake;3.22.1"
+
+      - name: Configure native mod
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/28.2.13676358"
+          cmake -S native-mod -B build/native-mod \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-28 \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build native mod
+        run: cmake --build build/native-mod --config Release --parallel 2
+
+      - name: Package .levipack
+        run: |
+          set -euo pipefail
+          mkdir -p dist/oneclient
+          cp native-mod/manifest.json dist/oneclient/manifest.json
+          cp build/native-mod/liboneclient_native.so dist/oneclient/liboneclient_native.so
+          (cd dist/oneclient && zip -r ../ONE-CLIENT-Bedrock-ARM64.levipack manifest.json liboneclient_native.so)
+          sha256sum dist/ONE-CLIENT-Bedrock-ARM64.levipack > dist/SHA256SUMS.txt
+
+      - name: Upload native mod artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ONE-CLIENT-Bedrock-ARM64-levipack
+          path: |
+            dist/ONE-CLIENT-Bedrock-ARM64.levipack
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
