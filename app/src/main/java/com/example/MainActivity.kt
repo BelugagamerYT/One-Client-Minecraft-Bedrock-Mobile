@@ -91,7 +91,6 @@ import com.example.ui.components.InAppOneConfigModal
 import com.example.ui.components.LaunchAnimationOverlay
 import com.example.ui.components.MinecraftNametag
 import com.example.ui.components.OneClientLogoMark
-import com.example.ui.components.WelcomeTourOverlay
 import com.example.ui.screens.ClustersScreen
 import com.example.ui.screens.LaunchScreen
 import com.example.ui.screens.ModsScreen
@@ -386,11 +385,8 @@ private fun OneClientLauncherApp(
                                         bedrockVersion = state.bedrockStatus.versionName,
                                         installed = state.bedrockStatus.isInstalled,
                                         onPlay = { triggerLaunch(LaunchTarget.NORMAL) },
-                                        onOpenVersions = { viewModel.selectTab(LauncherTab.CLUSTERS) },
                                         onOpenMods = { viewModel.selectTab(LauncherTab.BROWSER) },
                                         onOpenSettings = { viewModel.selectTab(LauncherTab.SETTINGS) },
-                                        onOpenSocial = { viewModel.selectTab(LauncherTab.CLUSTERS) },
-                                        onOpenNotifications = { viewModel.selectTab(LauncherTab.SETTINGS) },
                                     )
                                     LauncherTab.CLUSTERS -> ClustersScreen(
                                         state = state,
@@ -460,7 +456,6 @@ private fun OneClientLauncherApp(
                                             }
                                         },
                                         onOpenPlayStore = viewModel::openPlayStore,
-                                        onReplayTour = viewModel::replayWelcomeTour,
                                     )
                                 }
                             }
@@ -519,13 +514,6 @@ private fun OneClientLauncherApp(
             onFinished = viewModel::completeLaunchSequence,
         )
 
-        // First-launch guided tour explaining OneClient is a real Bedrock companion client
-        WelcomeTourOverlay(
-            visible = state.showWelcomeTour && state.activeLaunchAnimation == null,
-            reducedMotion = state.prefs.reducedMotion,
-            onStepNavigate = viewModel::selectTab,
-            onFinish = viewModel::completeWelcomeTour,
-        )
     }
 }
 
