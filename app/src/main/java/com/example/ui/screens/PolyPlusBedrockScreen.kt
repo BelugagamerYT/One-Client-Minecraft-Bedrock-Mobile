@@ -36,7 +36,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -81,14 +80,24 @@ fun OneLauncherHomeScreen(
         animationSpec = tween(440, easing = CubicBezierEasing(0.215f, 0.61f, 0.355f, 1f)),
         label = "oneLauncherHomeIntro"
     )
+    val backgroundIntro by animateFloatAsState(
+        targetValue = 1f,
+        animationSpec = tween(520, easing = CubicBezierEasing(0.215f, 0.61f, 0.355f, 1f)),
+        label = "oneLauncherBackgroundFade"
+    )
     val navIntro by animateFloatAsState(
         targetValue = 1f,
         animationSpec = tween(460, easing = CubicBezierEasing(0.215f, 0.61f, 0.355f, 1f)),
         label = "oneLauncherNavbarIntro"
     )
+    val moreTileIntro by animateFloatAsState(
+        targetValue = 1f,
+        animationSpec = tween(460, delayMillis = 85, easing = CubicBezierEasing(0.215f, 0.61f, 0.355f, 1f)),
+        label = "oneLauncherMoreTileIntro"
+    )
     val cardsIntro by animateFloatAsState(
         targetValue = 1f,
-        animationSpec = tween(460, delayMillis = 80, easing = CubicBezierEasing(0.215f, 0.61f, 0.355f, 1f)),
+        animationSpec = tween(460, easing = CubicBezierEasing(0.215f, 0.61f, 0.355f, 1f)),
         label = "oneLauncherRecentCardsIntro"
     )
 
@@ -101,6 +110,7 @@ fun OneLauncherHomeScreen(
                 modifier = Modifier.fillMaxSize().graphicsLayer {
                     scaleX = 1.10f
                     scaleY = 1.10f
+                    alpha = backgroundIntro
                 }
             )
         }
@@ -164,18 +174,18 @@ fun OneLauncherHomeScreen(
                     horizontalArrangement = if (compact) Arrangement.Start else Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    HomeNavLink("Home", selectedNav == "Home", compact, pageElevated, borderColor, primaryText, secondaryText, poppins) {
+                    HomeNavLink("Home", selectedNav == "Home", compact, borderColor, primaryText, secondaryText, poppins) {
                         selectedNav = "Home"
                     }
-                    HomeNavLink("Versions", selectedNav == "Versions", compact, pageElevated, borderColor, primaryText, secondaryText, poppins) {
+                    HomeNavLink("Versions", selectedNav == "Versions", compact, borderColor, primaryText, secondaryText, poppins) {
                         selectedNav = "Versions"
                         onOpenVersions()
                     }
-                    HomeNavLink("Browse", selectedNav == "Browse", compact, pageElevated, borderColor, primaryText, secondaryText, poppins) {
+                    HomeNavLink("Browse", selectedNav == "Browse", compact, borderColor, primaryText, secondaryText, poppins) {
                         selectedNav = "Browse"
                         onOpenMods()
                     }
-                    HomeNavLink("Wardrobe", selectedNav == "Wardrobe", compact, pageElevated, borderColor, primaryText, secondaryText, poppins) {
+                    HomeNavLink("Wardrobe", selectedNav == "Wardrobe", compact, borderColor, primaryText, secondaryText, poppins) {
                         selectedNav = "Wardrobe"
                         notice = "The official Wardrobe screen is part of OneLauncher. Its Bedrock cosmetics integration has not been ported yet."
                     }
@@ -210,7 +220,7 @@ fun OneLauncherHomeScreen(
                             .clickable(onClick = onOpenSettings),
                         contentAlignment = Alignment.Center
                     ) {
-                        Image(painter = painterResource(R.drawable.onelauncher_settings), contentDescription = "Account settings", modifier = Modifier.size(11.dp))
+                        Image(painter = painterResource(R.drawable.onelauncher_settings_gear), contentDescription = "Account settings", modifier = Modifier.size(11.dp))
                     }
                 }
             }
@@ -293,7 +303,7 @@ fun OneLauncherHomeScreen(
                 }
             }
 
-            // RecentsRow: 208dp cards, 24dp gap, 300dp minimum card width and 96dp More tile.
+            // RecentsRow: 208dp cards, 24dp gap, flexible card width and 96dp More tile.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -310,7 +320,6 @@ fun OneLauncherHomeScreen(
                     card = card,
                     borderColor = borderColor,
                     accent = accent,
-                    primaryText = primaryText,
                     poppins = poppins,
                     progress = cardsIntro,
                     width = recentCardWidth
@@ -319,7 +328,7 @@ fun OneLauncherHomeScreen(
                     borderColor = borderColor,
                     primaryText = primaryText,
                     onClick = onOpenVersions,
-                    progress = cardsIntro
+                    progress = moreTileIntro
                 )
             }
             Spacer(Modifier.height(if (compact) 20.dp else 32.dp))
@@ -348,7 +357,6 @@ private fun HomeNavLink(
     label: String,
     selected: Boolean,
     compact: Boolean,
-    pageElevated: Color,
     borderColor: Color,
     primaryText: Color,
     secondaryText: Color,
@@ -386,7 +394,6 @@ private fun RecentInstanceCard(
     card: Color,
     borderColor: Color,
     accent: Color,
-    primaryText: Color,
     poppins: FontFamily,
     progress: Float,
     width: androidx.compose.ui.unit.Dp
